@@ -1,1 +1,89 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --ob-depths: #0B6D6E;
+    --ob-readable: #063B3C;
+    --ob-aqua: #24A9B8;
+    --ob-verdant: #63C48E;
+    --ob-lime: #A7D76F;
+    --ob-sunlit: #DDE88E;
+    --ob-mist: #F3FBF7;
+  }
+
+  html,
+  body {
+    background-color: #063B3C;
+    color: #F3FBF7;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+    padding: 0;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Liquid Glass Ocean Breeze surfaces */
+.liquid-glass-panel {
+  position: relative;
+  background: linear-gradient(
+    165deg,
+    rgba(11, 109, 110, 0.56) 0%,
+    rgba(6, 59, 60, 0.84) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 14px 34px rgba(6, 59, 60, 0.65),
+    inset 0 1px 0 rgba(221, 232, 142, 0.34),
+    inset 0 -1px 0 rgba(36, 169, 184, 0.22);
+  border: 1.5px solid rgba(221, 232, 142, 0.34);
+}
+
+.liquid-glass-capsule {
+  position: relative;
+  background: linear-gradient(
+    170deg,
+    rgba(11, 109, 110, 0.52) 0%,
+    rgba(6, 59, 60, 0.78) 100%
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 8px 20px rgba(6, 59, 60, 0.55),
+    inset 0 1.5px 0 rgba(221, 232, 142, 0.42),
+    inset 0 -1px 0 rgba(36, 169, 184, 0.25);
+  border: 1.5px solid rgba(221, 232, 142, 0.36);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.liquid-glass-capsule:hover:not(:disabled) {
+  border-color: rgba(243, 251, 247, 0.72);
+  box-shadow:
+    0 10px 24px rgba(6, 59, 60, 0.68),
+    inset 0 1.5px 0 rgba(243, 251, 247, 0.62),
+    inset 0 -1px 0 rgba(99, 196, 142, 0.42);
+}
+
+.liquid-glass-capsule:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+.liquid-glass-capsule-active {
+  background: linear-gradient(
+    168deg,
+    rgba(99, 196, 142, 0.56) 0%,
+    rgba(11, 109, 110, 0.78) 100%
+  );
+  border: 1.5px solid rgba(221, 232, 142, 0.85);
+  box-shadow:
+    0 10px 26px rgba(6, 59, 60, 0.65),
+    0 0 18px rgba(167, 215, 111, 0.22),
+    inset 0 1.5px 0 rgba(243, 251, 247, 0.72);
+}

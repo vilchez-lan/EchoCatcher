@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
-  "requestFramePermissions": [],
+  "name": "Echo Catcher",
+  "description": "Liquid Glass Ocean Breeze vocal throw and BPM-synced rhythmic echo processor with interactive Bezier decay curve, live capture, and VST3 source for FL Studio.",
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

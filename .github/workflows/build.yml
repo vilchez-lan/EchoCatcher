@@ -1,0 +1,46 @@
+name: Build EchoCatcher VST3 (Windows x64)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-vst3:
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        working-directory: plugin-vst3
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Visual Studio 2022 x64)
+        run: >
+          cmake -B build
+          -G "Visual Studio 17 2022"
+          -A x64
+          -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3 and Standalone (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify EchoCatcher.vst3 bundle exists
+        shell: pwsh
+        run: |
+          $vst3 = "build/EchoCatcher_artefacts/Release/VST3/EchoCatcher.vst3"
+          if (-not (Test-Path $vst3)) {
+            throw "VST3 bundle not found at $vst3"
+          }
+          Write-Host "Successfully built: $vst3"
+
+      - name: Upload EchoCatcher.vst3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoCatcher-Windows-VST3
+          path: plugin-vst3/build/EchoCatcher_artefacts/Release/VST3/EchoCatcher.vst3
+          if-no-files-found: error
