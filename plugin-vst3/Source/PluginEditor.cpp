@@ -462,7 +462,7 @@ void BezierEchoCurveView::mouseUp (const juce::MouseEvent& e)
     else if (activeHandle == HandleTarget::C2)
     {
         if (auto* px = processor.getAPVTS().getParameter (EchoParamIDs::bezierC2X)) px->endChangeGesture();
-        if (auto* py = processor.getAPVTS().getParameter (EchoParamIDs::bezierC2Y)) px->endChangeGesture();
+        if (auto* py = processor.getAPVTS().getParameter (EchoParamIDs::bezierC2Y)) py->endChangeGesture();
     }
     activeHandle = HandleTarget::None;
     repaint();
