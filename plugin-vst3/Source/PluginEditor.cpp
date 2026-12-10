@@ -871,15 +871,38 @@ void EchoCatcherAudioProcessorEditor::ScaledCanvas::paint (juce::Graphics& g)
     g.setColour ((theme.isLight ? theme.crystalText : theme.glassSpecular).withAlpha (theme.isLight ? 0.22f : 0.34f));
     g.drawRoundedRectangle (area.reduced (0.75f), 11.5f, 1.5f);
 
+    // Emblema circular Liquid Glass (38x38 px) con 3 ondas paralelas centradas
+    const juce::Rectangle<float> emblemBounds (24.0f, 19.0f, 38.0f, 38.0f);
+    LiquidGlassRenderer::drawLiquidGlassCapsule (g,
+                                                 emblemBounds,
+                                                 emblemBounds.getWidth() * 0.5f,
+                                                 true,
+                                                 false,
+                                                 0.52f,
+                                                 theme);
+
+    const float ecx = emblemBounds.getCentreX();
+    const float ecy = emblemBounds.getCentreY();
+    juce::Path waveIcon;
+    for (int w = -1; w <= 1; ++w)
+    {
+        const float wy = ecy + static_cast<float> (w) * 5.0f;
+        waveIcon.startNewSubPath (ecx - 10.0f, wy);
+        waveIcon.cubicTo (ecx - 6.5f, wy - 3.2f, ecx - 3.5f, wy - 3.2f, ecx, wy);
+        waveIcon.cubicTo (ecx + 3.5f, wy + 3.2f, ecx + 6.5f, wy + 3.2f, ecx + 10.0f, wy);
+    }
+    g.setColour (theme.crystalText.withAlpha (0.96f));
+    g.strokePath (waveIcon, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
     g.setColour (theme.crystalText);
     g.setFont (LiquidGlassTypography::makeFont (20, true));
-    g.drawText ("ECHO CATCHER", 22, 16, 172, 24, juce::Justification::centredLeft);
+    g.drawText ("ECHO CATCHER", 70, 17, 162, 23, juce::Justification::centredLeft);
 
     g.setColour (theme.isLight ? theme.activeControl : theme.activeLime.withAlpha (0.94f));
     g.setFont (LiquidGlassTypography::makeFont (10, true));
-    g.drawText ("v1.2 PRO  -  LIQUID GLASS", 23, 41, 172, 14, juce::Justification::centredLeft);
+    g.drawText ("v1.2 PRO  -  LIQUID GLASS", 71, 41, 162, 14, juce::Justification::centredLeft);
 
-    const juce::Rectangle<float> bpmPill (198.0f, 21.0f, 78.0f, 34.0f);
+    const juce::Rectangle<float> bpmPill (236.0f, 21.0f, 74.0f, 34.0f);
     LiquidGlassRenderer::drawLiquidGlassCapsule (g, bpmPill, 17.0f, false, false, 0.38f, theme);
     g.setColour (theme.isLight ? theme.crystalText : theme.glassSpecular);
     g.setFont (LiquidGlassTypography::makeFont (11, true));
@@ -1267,15 +1290,15 @@ void EchoCatcherAudioProcessorEditor::resized()
     canvas.setBounds (0, 0, kBaseWidth, kBaseHeight);
     canvas.setTransform (juce::AffineTransform::scale (scale).translated (offsetX, offsetY));
 
-    // Cabecera superior con Presets + SAVE + THEME + REC/CAPTURE + PLAY PREVIEW + BYPASS
-    presetCombo.setBounds      (282, 21, 142, 34);
-    savePresetButton.setBounds (430, 21, 54,  34);
-    themeButton.setBounds      (490, 21, 92,  34);
-    recButton.setBounds        (588, 21, 116, 34);
-    auditionButton.setBounds   (710, 21, 116, 34);
-    bypassButton.setBounds     (832, 21, 104, 34);
+    // Cabecera superior con Emblema + Presets + SAVE + THEME + REC/CAPTURE + PLAY PREVIEW + BYPASS
+    presetCombo.setBounds      (316, 21, 126, 34);
+    savePresetButton.setBounds (448, 21, 52,  34);
+    themeButton.setBounds      (506, 21, 86,  34);
+    recButton.setBounds        (598, 21, 112, 34);
+    auditionButton.setBounds   (716, 21, 112, 34);
+    bypassButton.setBounds     (834, 21, 102, 34);
 
-    saveOverlay.setBounds  (282, 62, 272, 114);
+    saveOverlay.setBounds  (316, 62, 272, 114);
     themeOverlay.setBounds (402, 62, 368, 326);
 
     waveformView.setBounds   (24,  78, 912, 186);
@@ -1406,6 +1429,6 @@ void EchoCatcherAudioProcessorEditor::timerCallback()
     if (std::abs (bpmNow - lastDisplayedBpm) > 0.05)
     {
         lastDisplayedBpm = bpmNow;
-        canvas.repaint (196, 19, 82, 38);
+        canvas.repaint (234, 19, 78, 38);
     }
 }
