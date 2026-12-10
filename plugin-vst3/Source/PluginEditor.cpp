@@ -149,7 +149,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
     g.setColour (OceanBreeze::kCrystalText.withAlpha (0.90f));
     g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
     g.drawText (processor.getSourceLabel(),
-                bounds.getX() + 16.0f, bounds.getY() + 6.0f, bounds.getWidth() * 0.55f, 18.0f,
+                juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 6.0f, bounds.getWidth() * 0.55f, 18.0f),
                 juce::Justification::centredLeft);
 
     const double totalSec = processor.getSourceDurationSeconds();
@@ -160,8 +160,8 @@ void WaveformSliceView::paint (juce::Graphics& g)
 
     g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.90f));
     g.drawText (infoText,
-                bounds.getX() + bounds.getWidth() * 0.45f, bounds.getY() + 6.0f,
-                bounds.getWidth() * 0.55f - 16.0f, 18.0f,
+                juce::Rectangle<float> (bounds.getX() + bounds.getWidth() * 0.45f, bounds.getY() + 6.0f,
+                                        bounds.getWidth() * 0.55f - 16.0f, 18.0f),
                 juce::Justification::centredRight);
 }
 
@@ -286,13 +286,13 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
     g.setColour (OceanBreeze::kCrystalText);
     g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
     g.drawText ("BEZIER 8-TAP ECHO DECAY",
-                bounds.getX() + 16.0f, bounds.getY() + 7.0f, 220.0f, 18.0f,
+                juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 7.0f, 220.0f, 18.0f),
                 juce::Justification::centredLeft);
 
     g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.82f));
     g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::plain)));
     g.drawText ("DRAG NODES TO SCULPT TAIL",
-                bounds.getRight() - 185.0f, bounds.getY() + 7.0f, 170.0f, 18.0f,
+                juce::Rectangle<float> (bounds.getRight() - 185.0f, bounds.getY() + 7.0f, 170.0f, 18.0f),
                 juce::Justification::centredRight);
 
     const auto plot = getPlotBounds();
@@ -708,6 +708,11 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
     configureKnob (filterSlider,   filterLabel,   "FILTER");
     configureKnob (spreadSlider,   spreadLabel,   "SPREAD");
     configureKnob (dryWetSlider,   dryWetLabel,   "DRY / WET");
+
+    feedbackSlider.setDoubleClickReturnValue (true, 55.0);
+    filterSlider.setDoubleClickReturnValue   (true, 5200.0);
+    spreadSlider.setDoubleClickReturnValue   (true, 60.0);
+    dryWetSlider.setDoubleClickReturnValue   (true, 45.0);
 
     auto& apvts = audioProcessor.getAPVTS();
     feedbackAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, EchoParamIDs::feedback, feedbackSlider);
