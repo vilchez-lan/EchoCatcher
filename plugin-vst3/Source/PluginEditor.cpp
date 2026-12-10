@@ -7,6 +7,7 @@
 WaveformSliceView::WaveformSliceView (EchoCatcherAudioProcessor& p)
     : processor (p)
 {
+    setOpaque (false);
     refreshFromProcessor();
 }
 
@@ -47,13 +48,13 @@ void WaveformSliceView::refreshFromProcessor()
 void WaveformSliceView::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
-    OceanBreeze::drawLiquidGlassCapsule (g, bounds, 18.0f, fileDragOver, fileDragOver, 0.62f);
+    OceanBreeze::drawLiquidGlassCapsule (g, bounds, 18.0f, fileDragOver, fileDragOver, 0.54f);
 
     const auto plot = getWavePlotBounds();
-    g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.72f));
+    g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.68f));
     g.fillRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f);
 
-    g.setColour (OceanBreeze::kWaveAccent.withAlpha (0.20f));
+    g.setColour (OceanBreeze::kWaveAccent.withAlpha (0.22f));
     g.drawHorizontalLine (static_cast<int> (plot.getCentreY()), plot.getX(), plot.getRight());
 
     const auto& apvts = processor.getAPVTS();
@@ -64,12 +65,12 @@ void WaveformSliceView::paint (juce::Graphics& g)
     const float outX = normalizedToX (outNorm);
 
     const juce::Rectangle<float> selectedRect (inX, plot.getY(), outX - inX, plot.getHeight());
-    g.setColour (OceanBreeze::kActiveControl.withAlpha (0.11f));
+    g.setColour (OceanBreeze::kActiveControl.withAlpha (0.12f));
     g.fillRect (selectedRect);
 
     if (! processor.hasSourceAudio())
     {
-        g.setColour (OceanBreeze::kCrystalText.withAlpha (0.78f));
+        g.setColour (OceanBreeze::kCrystalText.withAlpha (0.82f));
         g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
         g.drawText (fileDragOver ? "DROP .WAV OR .AIFF SAMPLE HERE"
                                  : "DRAG .WAV / .AIFF FROM FL STUDIO OR PRESS REC / CAPTURE",
@@ -96,7 +97,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
 
             if (inside && amp > 0.25f)
             {
-                g.setColour (OceanBreeze::kActiveLime.withAlpha (0.35f));
+                g.setColour (OceanBreeze::kActiveLime.withAlpha (0.38f));
                 g.fillRoundedRectangle (barX, midY - barH * 0.45f, juce::jmax (1.5f, binW - 1.2f), barH * 0.9f, 1.0f);
             }
         }
@@ -131,11 +132,11 @@ void WaveformSliceView::paint (juce::Graphics& g)
 
     auto drawMarker = [&] (float mx, const juce::String& tag, juce::Colour col, bool active)
     {
-        g.setColour (col.withAlpha (active ? 1.0f : 0.90f));
+        g.setColour (col.withAlpha (active ? 1.0f : 0.92f));
         g.drawLine (mx, plot.getY() - 2.0f, mx, plot.getBottom() + 2.0f, active ? 2.6f : 2.0f);
 
         const juce::Rectangle<float> pill (mx - 18.0f, plot.getY() - 20.0f, 36.0f, 17.0f);
-        OceanBreeze::drawLiquidGlassCapsule (g, pill, 8.5f, true, active, 0.72f);
+        OceanBreeze::drawLiquidGlassCapsule (g, pill, 8.5f, true, active, 0.68f);
         g.setColour (OceanBreeze::kCrystalText);
         g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
         g.drawText (tag, pill, juce::Justification::centred);
@@ -146,7 +147,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
     drawMarker (outX, "OUT", OceanBreeze::kActiveLime,
                 activeDrag == DragTarget::OutMarker || hoverTarget == DragTarget::OutMarker);
 
-    g.setColour (OceanBreeze::kCrystalText.withAlpha (0.90f));
+    g.setColour (OceanBreeze::kCrystalText.withAlpha (0.92f));
     g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
     g.drawText (processor.getSourceLabel(),
                 juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 6.0f, bounds.getWidth() * 0.55f, 18.0f),
@@ -158,7 +159,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
         ? ("SLICE: " + juce::String (sliceMs, 0) + " ms  |  5ms MICRO-FADE")
         : "READY FOR CAPTURE";
 
-    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.90f));
+    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.92f));
     g.drawText (infoText,
                 juce::Rectangle<float> (bounds.getX() + bounds.getWidth() * 0.45f, bounds.getY() + 6.0f,
                                         bounds.getWidth() * 0.55f - 16.0f, 18.0f),
@@ -254,6 +255,7 @@ void WaveformSliceView::mouseUp (const juce::MouseEvent& e)
 BezierEchoCurveView::BezierEchoCurveView (EchoCatcherAudioProcessor& p)
     : processor (p)
 {
+    setOpaque (false);
 }
 
 juce::Rectangle<float> BezierEchoCurveView::getPlotBounds() const noexcept
@@ -281,7 +283,7 @@ juce::Point<float> BezierEchoCurveView::plotToNorm (juce::Point<float> pt) const
 void BezierEchoCurveView::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
-    OceanBreeze::drawLiquidGlassCapsule (g, bounds, 18.0f, false, false, 0.56f);
+    OceanBreeze::drawLiquidGlassCapsule (g, bounds, 18.0f, false, false, 0.46f);
 
     g.setColour (OceanBreeze::kCrystalText);
     g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
@@ -289,17 +291,17 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
                 juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 7.0f, 220.0f, 18.0f),
                 juce::Justification::centredLeft);
 
-    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.82f));
+    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.86f));
     g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::plain)));
     g.drawText ("DRAG NODES TO SCULPT TAIL",
                 juce::Rectangle<float> (bounds.getRight() - 185.0f, bounds.getY() + 7.0f, 170.0f, 18.0f),
                 juce::Justification::centredRight);
 
     const auto plot = getPlotBounds();
-    g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.68f));
+    g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.64f));
     g.fillRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f);
 
-    g.setColour (OceanBreeze::kWaveAccent.withAlpha (0.14f));
+    g.setColour (OceanBreeze::kWaveAccent.withAlpha (0.16f));
     for (int r = 1; r <= 3; ++r)
     {
         const float y = plot.getY() + plot.getHeight() * (static_cast<float> (r) / 4.0f);
@@ -326,16 +328,16 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
         const juce::Rectangle<float> barRect (cx - barWidth * 0.5f, plot.getBottom() - tapH, barWidth, tapH);
         if (tapH > 2.0f)
         {
-            juce::ColourGradient barGrad (OceanBreeze::kActiveLime.withAlpha (0.78f), barRect.getTopLeft(),
-                                          OceanBreeze::kWaveAccent.withAlpha (0.28f), barRect.getBottomLeft(), false);
+            juce::ColourGradient barGrad (OceanBreeze::kActiveLime.withAlpha (0.82f), barRect.getTopLeft(),
+                                          OceanBreeze::kWaveAccent.withAlpha (0.30f), barRect.getBottomLeft(), false);
             g.setGradientFill (barGrad);
             g.fillRoundedRectangle (barRect, 4.0f);
 
-            g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.9f));
+            g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.94f));
             g.fillRoundedRectangle (barRect.getX(), barRect.getY(), barWidth, 2.5f, 1.2f);
         }
 
-        g.setColour (OceanBreeze::kCrystalText.withAlpha (0.58f));
+        g.setColour (OceanBreeze::kCrystalText.withAlpha (0.62f));
         g.setFont (juce::Font (juce::FontOptions (9.5f, juce::Font::bold)));
         g.drawText (juce::String (i + 1),
                     static_cast<int> (cx - 8.0f), static_cast<int> (plot.getBottom() - 14.0f),
@@ -351,14 +353,14 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
     curve.startNewSubPath (p0);
     curve.cubicTo (p1, p2, p3);
 
-    g.setColour (OceanBreeze::kActiveControl.withAlpha (0.35f));
+    g.setColour (OceanBreeze::kActiveControl.withAlpha (0.36f));
     g.strokePath (curve, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     juce::ColourGradient curveGrad (OceanBreeze::kActiveLime, p0, OceanBreeze::kWaveAccent, p3, false);
     g.setGradientFill (curveGrad);
     g.strokePath (curve, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.32f));
+    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.36f));
     g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.2f);
     g.drawLine (p3.x, p3.y, p2.x, p2.y, 1.2f);
 
@@ -366,7 +368,7 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
     {
         const float r = active ? 8.5f : 7.0f;
         const juce::Rectangle<float> nodeBounds (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f);
-        OceanBreeze::drawLiquidGlassCapsule (g, nodeBounds, r, true, active, 0.78f);
+        OceanBreeze::drawLiquidGlassCapsule (g, nodeBounds, r, true, active, 0.72f);
         g.setColour (active ? OceanBreeze::kCrystalText : OceanBreeze::kGlassSpecular);
         g.fillEllipse (pt.x - 2.5f, pt.y - 2.5f, 5.0f, 5.0f);
     };
@@ -474,6 +476,7 @@ void BezierEchoCurveView::mouseUp (const juce::MouseEvent& e)
 DragToTrackCapsule::DragToTrackCapsule (EchoCatcherAudioProcessor& p)
     : processor (p)
 {
+    setOpaque (false);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 
@@ -487,7 +490,7 @@ void DragToTrackCapsule::paint (juce::Graphics& g)
                                          bounds.getHeight() * 0.5f,
                                          ready,
                                          hovered || pressed,
-                                         ready ? 0.62f : 0.34f);
+                                         ready ? 0.56f : 0.30f);
 
     const float iconSize = 26.0f;
     const juce::Rectangle<float> iconBox (bounds.getX() + 24.0f,
@@ -588,51 +591,134 @@ void DragToTrackCapsule::mouseUp (const juce::MouseEvent& e)
 }
 
 // ============================================================================
+// PresetSaveOverlay
+// ============================================================================
+PresetSaveOverlay::PresetSaveOverlay (std::function<void (const juce::String&)> onConfirm,
+                                      std::function<void ()> onCancel)
+    : confirmCallback (std::move (onConfirm)),
+      cancelCallback (std::move (onCancel))
+{
+    setOpaque (false);
+
+    nameEditor.setMultiLine (false);
+    nameEditor.setReturnKeyStartsNewLine (false);
+    nameEditor.setColour (juce::TextEditor::backgroundColourId, OceanBreeze::kDeepReadable.withAlpha (0.86f));
+    nameEditor.setColour (juce::TextEditor::textColourId,       OceanBreeze::kCrystalText);
+    nameEditor.setColour (juce::TextEditor::outlineColourId,    OceanBreeze::kGlassSpecular.withAlpha (0.65f));
+    nameEditor.setColour (juce::TextEditor::focusedOutlineColourId, OceanBreeze::kActiveLime);
+    nameEditor.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    nameEditor.onReturnKey = [this]
+    {
+        if (confirmCallback)
+            confirmCallback (nameEditor.getText());
+    };
+    nameEditor.onEscapeKey = [this]
+    {
+        if (cancelCallback)
+            cancelCallback();
+    };
+    addAndMakeVisible (nameEditor);
+
+    confirmBtn.onClick = [this]
+    {
+        if (confirmCallback)
+            confirmCallback (nameEditor.getText());
+    };
+    confirmBtn.setToggleState (true, juce::dontSendNotification);
+    addAndMakeVisible (confirmBtn);
+
+    cancelBtn.onClick = [this]
+    {
+        if (cancelCallback)
+            cancelCallback();
+    };
+    addAndMakeVisible (cancelBtn);
+}
+
+void PresetSaveOverlay::openWithDefaultName (const juce::String& defaultName)
+{
+    nameEditor.setText (defaultName, false);
+    setVisible (true);
+    toFront (true);
+    nameEditor.grabKeyboardFocus();
+    nameEditor.selectAll();
+}
+
+void PresetSaveOverlay::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
+    OceanBreeze::drawLiquidGlassCapsule (g, bounds, 16.0f, true, true, 0.78f);
+
+    g.setColour (OceanBreeze::kCrystalText);
+    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.drawText ("SAVE USER PRESET (.XML)",
+                juce::Rectangle<float> (16.0f, 10.0f, bounds.getWidth() - 32.0f, 18.0f),
+                juce::Justification::centredLeft);
+}
+
+void PresetSaveOverlay::resized()
+{
+    nameEditor.setBounds (16, 34, getWidth() - 32, 30);
+    confirmBtn.setBounds (16, 72, 128, 30);
+    cancelBtn.setBounds  (getWidth() - 120, 72, 104, 30);
+}
+
+// ============================================================================
 // EchoCatcherAudioProcessorEditor::ScaledCanvas
 // ============================================================================
 void EchoCatcherAudioProcessorEditor::ScaledCanvas::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
 
+    // Base Ocean Breeze para integracion sin artefactos negros en el wrapper HWND de FL Studio
     juce::ColourGradient bgGrad (OceanBreeze::kDeepBase, area.getTopLeft(),
                                  OceanBreeze::kDeepReadable, area.getBottomRight(), false);
-    bgGrad.addColour (0.48, OceanBreeze::kDeepBase.interpolatedWith (OceanBreeze::kDeepReadable, 0.55f));
+    bgGrad.addColour (0.48, OceanBreeze::kDeepBase.interpolatedWith (OceanBreeze::kDeepReadable, 0.52f));
     g.setGradientFill (bgGrad);
     g.fillRect (area);
 
-    juce::ColourGradient orbLeft (OceanBreeze::kWaveAccent.withAlpha (0.22f), 140.0f, 110.0f,
+    // Reflejos cristalinos sutiles de fondo
+    juce::ColourGradient orbLeft (OceanBreeze::kWaveAccent.withAlpha (0.24f), 140.0f, 110.0f,
                                   OceanBreeze::kWaveAccent.withAlpha (0.0f), 420.0f, 340.0f, true);
     g.setGradientFill (orbLeft);
     g.fillEllipse (-40.0f, -60.0f, 520.0f, 440.0f);
 
-    juce::ColourGradient orbRight (OceanBreeze::kActiveControl.withAlpha (0.16f), 820.0f, 480.0f,
+    juce::ColourGradient orbRight (OceanBreeze::kActiveControl.withAlpha (0.18f), 820.0f, 480.0f,
                                    OceanBreeze::kActiveControl.withAlpha (0.0f), 520.0f, 220.0f, true);
     g.setGradientFill (orbRight);
     g.fillEllipse (480.0f, 220.0f, 520.0f, 440.0f);
 
+    // Borde especular exterior sutil de toda la carcasa Liquid Glass
+    g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.34f));
+    g.drawRoundedRectangle (area.reduced (0.75f), 11.5f, 1.5f);
+
+    // Marca principal
     g.setColour (OceanBreeze::kCrystalText);
-    g.setFont (juce::Font (juce::FontOptions (23.0f, juce::Font::bold)));
-    g.drawText ("ECHO CATCHER", 26, 16, 260, 28, juce::Justification::centredLeft);
+    g.setFont (juce::Font (juce::FontOptions (20.5f, juce::Font::bold)));
+    g.drawText ("ECHO CATCHER", 24, 16, 190, 24, juce::Justification::centredLeft);
 
     g.setColour (OceanBreeze::kActiveLime.withAlpha (0.92f));
-    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
-    g.drawText ("LIQUID GLASS VOCAL THROW  -  HOST SYNC", 27, 43, 300, 16, juce::Justification::centredLeft);
+    g.setFont (juce::Font (juce::FontOptions (9.5f, juce::Font::bold)));
+    g.drawText ("v1.1 PRO  -  LIQUID GLASS", 25, 41, 190, 14, juce::Justification::centredLeft);
 
-    const juce::Rectangle<float> bpmPill (336.0f, 22.0f, 128.0f, 32.0f);
-    OceanBreeze::drawLiquidGlassCapsule (g, bpmPill, 16.0f, false, false, 0.45f);
+    // Capsula de lectura de BPM sincronizado
+    const juce::Rectangle<float> bpmPill (218.0f, 21.0f, 88.0f, 34.0f);
+    OceanBreeze::drawLiquidGlassCapsule (g, bpmPill, 17.0f, false, false, 0.36f);
     g.setColour (OceanBreeze::kGlassSpecular);
-    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
     g.drawText (juce::String (processor.getHostBpm(), 1) + " BPM", bpmPill, juce::Justification::centred);
 
+    // Contenedor derecho de division ritmica
     const juce::Rectangle<float> syncCard (500.0f, 280.0f, 436.0f, 175.0f);
-    OceanBreeze::drawLiquidGlassCapsule (g, syncCard, 18.0f, false, false, 0.50f);
+    OceanBreeze::drawLiquidGlassCapsule (g, syncCard, 18.0f, false, false, 0.44f);
 
     g.setColour (OceanBreeze::kCrystalText);
     g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
     g.drawText ("RHYTHMIC SYNC DIVISION", 516, 288, 220, 18, juce::Justification::centredLeft);
 
+    // Dock inferior de perillas Liquid Glass
     const juce::Rectangle<float> bottomDock (24.0f, 470.0f, 912.0f, 128.0f);
-    OceanBreeze::drawLiquidGlassCapsule (g, bottomDock, 22.0f, false, false, 0.46f);
+    OceanBreeze::drawLiquidGlassCapsule (g, bottomDock, 22.0f, false, false, 0.40f);
 }
 
 // ============================================================================
@@ -643,14 +729,39 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
       audioProcessor (p),
       canvas (p),
       resizer (this, &constrainer),
+      saveOverlay (
+          [this] (const juce::String& name)
+          {
+              if (audioProcessor.saveUserPreset (name))
+                  rebuildPresetMenu (audioProcessor.getActivePresetName());
+              saveOverlay.setVisible (false);
+          },
+          [this]
+          {
+              saveOverlay.setVisible (false);
+          }),
       waveformView (p),
       bezierView (p),
       dragToTrackButton (p)
 {
+    setOpaque (false);
     setLookAndFeel (&lookAndFeel);
 
+    canvas.setOpaque (false);
     addAndMakeVisible (canvas);
     canvas.setBounds (0, 0, kBaseWidth, kBaseHeight);
+
+    // Selector de Presets (Fabrica + Usuario .XML) y boton SAVE
+    presetCombo.setJustificationType (juce::Justification::centredLeft);
+    presetCombo.onChange = [this] { handlePresetSelection(); };
+    canvas.addAndMakeVisible (presetCombo);
+
+    savePresetButton.setClickingTogglesState (false);
+    savePresetButton.onClick = [this]
+    {
+        saveOverlay.openWithDefaultName ("My Echo Throw");
+    };
+    canvas.addAndMakeVisible (savePresetButton);
 
     recButton.setClickingTogglesState (false);
     recButton.onClick = [this]
@@ -709,10 +820,10 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
     configureKnob (spreadSlider,   spreadLabel,   "SPREAD");
     configureKnob (dryWetSlider,   dryWetLabel,   "DRY / WET");
 
-    feedbackSlider.setDoubleClickReturnValue (true, 55.0);
-    filterSlider.setDoubleClickReturnValue   (true, 5200.0);
-    spreadSlider.setDoubleClickReturnValue   (true, 60.0);
-    dryWetSlider.setDoubleClickReturnValue   (true, 45.0);
+    feedbackSlider.setDoubleClickReturnValue (true, 48.0);
+    filterSlider.setDoubleClickReturnValue   (true, 6400.0);
+    spreadSlider.setDoubleClickReturnValue   (true, 45.0);
+    dryWetSlider.setDoubleClickReturnValue   (true, 38.0);
 
     auto& apvts = audioProcessor.getAPVTS();
     feedbackAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, EchoParamIDs::feedback, feedbackSlider);
@@ -723,6 +834,11 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
     bypassAttach   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, EchoParamIDs::bypass,   bypassButton);
 
     feedbackSlider.onValueChange = [this] { bezierView.repaint(); };
+
+    saveOverlay.setVisible (false);
+    canvas.addChildComponent (saveOverlay);
+
+    rebuildPresetMenu (audioProcessor.getActivePresetName());
 
     constrainer.setFixedAspectRatio (static_cast<double> (kBaseWidth) / static_cast<double> (kBaseHeight));
     constrainer.setSizeLimits (640, 413, 1920, 1240);
@@ -768,6 +884,65 @@ void EchoCatcherAudioProcessorEditor::updateDivisionButtonsUI()
     divSixteenthBtn.setToggleState (divIdx == 3, juce::dontSendNotification);
 }
 
+void EchoCatcherAudioProcessorEditor::rebuildPresetMenu (const juce::String& selectName)
+{
+    presetCombo.clear (juce::dontSendNotification);
+
+    presetCombo.addSectionHeading ("FACTORY PRESETS");
+    const auto& factory = EchoCatcherAudioProcessor::getFactoryPresets();
+    int idToSelect = 0;
+
+    for (int i = 0; i < EchoCatcherAudioProcessor::kNumFactoryPresets; ++i)
+    {
+        const int itemId = i + 1;
+        const juce::String name (factory[static_cast<size_t> (i)].name);
+        presetCombo.addItem (name, itemId);
+        if (selectName == name)
+            idToSelect = itemId;
+    }
+
+    userPresetFiles = audioProcessor.getUserPresetFiles();
+    if (! userPresetFiles.empty())
+    {
+        presetCombo.addSeparator();
+        presetCombo.addSectionHeading ("USER PRESETS");
+        for (size_t i = 0; i < userPresetFiles.size(); ++i)
+        {
+            const int itemId = 100 + static_cast<int> (i);
+            const auto name = userPresetFiles[i].getFileNameWithoutExtension();
+            presetCombo.addItem (name, itemId);
+            if (selectName == name)
+                idToSelect = itemId;
+        }
+    }
+
+    if (idToSelect > 0)
+        presetCombo.setSelectedId (idToSelect, juce::dontSendNotification);
+    else if (selectName.isNotEmpty())
+        presetCombo.setText (selectName, juce::dontSendNotification);
+}
+
+void EchoCatcherAudioProcessorEditor::handlePresetSelection()
+{
+    const int selectedId = presetCombo.getSelectedId();
+    if (selectedId >= 1 && selectedId <= EchoCatcherAudioProcessor::kNumFactoryPresets)
+    {
+        audioProcessor.applyFactoryPreset (selectedId - 1);
+        updateDivisionButtonsUI();
+        bezierView.repaint();
+    }
+    else if (selectedId >= 100)
+    {
+        const size_t userIdx = static_cast<size_t> (selectedId - 100);
+        if (userIdx < userPresetFiles.size())
+        {
+            audioProcessor.loadUserPreset (userPresetFiles[userIdx]);
+            updateDivisionButtonsUI();
+            bezierView.repaint();
+        }
+    }
+}
+
 void EchoCatcherAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (OceanBreeze::kDeepReadable);
@@ -782,9 +957,14 @@ void EchoCatcherAudioProcessorEditor::resized()
     canvas.setBounds (0, 0, kBaseWidth, kBaseHeight);
     canvas.setTransform (juce::AffineTransform::scale (scale));
 
-    recButton.setBounds      (486, 21, 146, 36);
-    auditionButton.setBounds (644, 21, 140, 36);
-    bypassButton.setBounds   (796, 21, 140, 36);
+    // Cabecera superior con Presets + SAVE + REC/CAPTURE + PLAY PREVIEW + BYPASS
+    presetCombo.setBounds      (314, 21, 174, 34);
+    savePresetButton.setBounds (494, 21, 64,  34);
+    recButton.setBounds        (566, 21, 126, 34);
+    auditionButton.setBounds   (698, 21, 126, 34);
+    bypassButton.setBounds     (830, 21, 106, 34);
+
+    saveOverlay.setBounds (314, 62, 272, 114);
 
     waveformView.setBounds   (24,  78, 912, 186);
     bezierView.setBounds     (24, 280, 460, 175);
@@ -871,13 +1051,16 @@ void EchoCatcherAudioProcessorEditor::filesDropped (const juce::StringArray& fil
 
 void EchoCatcherAudioProcessorEditor::timerCallback()
 {
-    if (audioProcessor.pollCapturedAudio())
+    const bool capturedNew = audioProcessor.pollCapturedAudio();
+    const bool recNow = audioProcessor.isCapturing();
+    const bool audNow = audioProcessor.isAuditioning();
+
+    if (capturedNew)
     {
         waveformView.refreshFromProcessor();
         dragToTrackButton.repaint();
     }
 
-    const bool recNow = audioProcessor.isCapturing();
     if (recButton.getToggleState() != recNow)
     {
         recButton.setToggleState (recNow, juce::dontSendNotification);
@@ -886,23 +1069,32 @@ void EchoCatcherAudioProcessorEditor::timerCallback()
         dragToTrackButton.repaint();
     }
 
-    const bool audNow = audioProcessor.isAuditioning();
     if (auditionButton.getToggleState() != audNow)
     {
         auditionButton.setToggleState (audNow, juce::dontSendNotification);
-        auditionButton.setButtonText (audNow ? "STOP PREVIEW" : "AUDITION");
+        auditionButton.setButtonText (audNow ? "STOP PREVIEW" : "PLAY PREVIEW");
+        waveformView.repaint();
     }
 
-    if (audNow)
+    // Optimizado: solo repintar waveformView cuando haya reproduccion o captura activa
+    if (audNow || recNow)
         waveformView.repaint();
 
     updateDivisionButtonsUI();
 
     const bool bypassed = audioProcessor.getAPVTS().getRawParameterValue (EchoParamIDs::bypass)->load() > 0.5f;
-    feedbackSlider.setEnabled (! bypassed);
-    filterSlider.setEnabled   (! bypassed);
-    spreadSlider.setEnabled   (! bypassed);
-    dryWetSlider.setEnabled   (! bypassed);
+    if (feedbackSlider.isEnabled() == bypassed)
+    {
+        feedbackSlider.setEnabled (! bypassed);
+        filterSlider.setEnabled   (! bypassed);
+        spreadSlider.setEnabled   (! bypassed);
+        dryWetSlider.setEnabled   (! bypassed);
+    }
 
-    canvas.repaint (334, 20, 134, 36);
+    const double bpmNow = audioProcessor.getHostBpm();
+    if (std::abs (bpmNow - lastDisplayedBpm) > 0.05)
+    {
+        lastDisplayedBpm = bpmNow;
+        canvas.repaint (216, 19, 92, 38);
+    }
 }

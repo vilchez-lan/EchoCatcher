@@ -76,6 +76,24 @@ private:
     juce::Point<int> downPos;
 };
 
+class PresetSaveOverlay final : public juce::Component
+{
+public:
+    PresetSaveOverlay (std::function<void (const juce::String&)> onConfirm,
+                       std::function<void ()> onCancel);
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void openWithDefaultName (const juce::String& defaultName);
+
+private:
+    juce::TextEditor nameEditor;
+    juce::TextButton confirmBtn { "SAVE XML" };
+    juce::TextButton cancelBtn  { "CANCEL" };
+    std::function<void (const juce::String&)> confirmCallback;
+    std::function<void ()> cancelCallback;
+};
+
 class EchoCatcherAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                               public juce::FileDragAndDropTarget,
                                               public juce::DragAndDropContainer,
@@ -101,6 +119,8 @@ private:
     void timerCallback() override;
     void configureKnob (juce::Slider& slider, juce::Label& titleLabel, const juce::String& title);
     void updateDivisionButtonsUI();
+    void rebuildPresetMenu (const juce::String& selectName = {});
+    void handlePresetSelection();
 
     EchoCatcherAudioProcessor& audioProcessor;
     LiquidGlassLookAndFeel lookAndFeel;
@@ -118,9 +138,15 @@ private:
     juce::ComponentBoundsConstrainer constrainer;
     juce::ResizableCornerComponent resizer;
 
-    juce::TextButton recButton      { "REC / CAPTURE" };
-    juce::TextButton auditionButton { "AUDITION" };
-    juce::TextButton bypassButton   { "BYPASS" };
+    // Header Controls (Presets + Capture + Play Preview + Bypass)
+    juce::ComboBox presetCombo;
+    juce::TextButton savePresetButton { "SAVE" };
+    juce::TextButton recButton        { "REC / CAPTURE" };
+    juce::TextButton auditionButton   { "PLAY PREVIEW" };
+    juce::TextButton bypassButton     { "BYPASS" };
+
+    std::vector<juce::File> userPresetFiles;
+    PresetSaveOverlay saveOverlay;
 
     WaveformSliceView waveformView;
     BezierEchoCurveView bezierView;
@@ -142,6 +168,8 @@ private:
     juce::Label filterLabel;
     juce::Label spreadLabel;
     juce::Label dryWetLabel;
+
+    double lastDisplayedBpm = -1.0;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> feedbackAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> filterAttach;

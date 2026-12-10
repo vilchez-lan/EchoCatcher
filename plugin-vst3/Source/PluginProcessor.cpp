@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <thread>
 
 EchoCatcherAudioProcessor::EchoCatcherAudioProcessor()
     : AudioProcessor (BusesProperties()
@@ -10,6 +11,8 @@ EchoCatcherAudioProcessor::EchoCatcherAudioProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "EchoCatcherState", createParameterLayout())
 {
+    setLatencySamples (0);
+
     divisionParam  = apvts.getRawParameterValue (EchoParamIDs::division);
     dottedParam    = apvts.getRawParameterValue (EchoParamIDs::dotted);
     feedbackParam  = apvts.getRawParameterValue (EchoParamIDs::feedback);
@@ -24,11 +27,24 @@ EchoCatcherAudioProcessor::EchoCatcherAudioProcessor()
     c2xParam       = apvts.getRawParameterValue (EchoParamIDs::bezierC2X);
     c2yParam       = apvts.getRawParameterValue (EchoParamIDs::bezierC2Y);
 
+    apvts.addParameterListener (EchoParamIDs::bezierC1X, this);
+    apvts.addParameterListener (EchoParamIDs::bezierC1Y, this);
+    apvts.addParameterListener (EchoParamIDs::bezierC2X, this);
+    apvts.addParameterListener (EchoParamIDs::bezierC2Y, this);
+
+    recomputeCachedTapGains();
+
     recordRingBuffer.setSize (2, kRecordFifoFrames);
     recordRingBuffer.clear();
 }
 
-EchoCatcherAudioProcessor::~EchoCatcherAudioProcessor() = default;
+EchoCatcherAudioProcessor::~EchoCatcherAudioProcessor()
+{
+    apvts.removeParameterListener (EchoParamIDs::bezierC1X, this);
+    apvts.removeParameterListener (EchoParamIDs::bezierC1Y, this);
+    apvts.removeParameterListener (EchoParamIDs::bezierC2X, this);
+    apvts.removeParameterListener (EchoParamIDs::bezierC2Y, this);
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout EchoCatcherAudioProcessor::createParameterLayout()
 {
@@ -49,7 +65,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout EchoCatcherAudioProcessor::c
         juce::ParameterID { EchoParamIDs::feedback, 1 },
         "Feedback",
         juce::NormalisableRange<float> (0.0f, 95.0f, 0.1f),
-        55.0f,
+        48.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     auto filterRange = juce::NormalisableRange<float> (200.0f, 18000.0f, 1.0f);
@@ -58,21 +74,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout EchoCatcherAudioProcessor::c
         juce::ParameterID { EchoParamIDs::filter, 1 },
         "Filter",
         filterRange,
-        5200.0f,
+        6400.0f,
         juce::AudioParameterFloatAttributes().withLabel ("Hz")));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { EchoParamIDs::spread, 1 },
         "Spread",
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
-        60.0f,
+        45.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { EchoParamIDs::dryWet, 1 },
         "Dry / Wet",
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
-        45.0f,
+        38.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
@@ -96,27 +112,48 @@ juce::AudioProcessorValueTreeState::ParameterLayout EchoCatcherAudioProcessor::c
         juce::ParameterID { EchoParamIDs::bezierC1X, 1 },
         "Bezier C1 X",
         juce::NormalisableRange<float> (0.04f, 0.96f, 0.001f),
-        0.25f));
+        0.22f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { EchoParamIDs::bezierC1Y, 1 },
         "Bezier C1 Y",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f),
-        0.78f));
+        0.80f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { EchoParamIDs::bezierC2X, 1 },
         "Bezier C2 X",
         juce::NormalisableRange<float> (0.04f, 0.96f, 0.001f),
-        0.70f));
+        0.68f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { EchoParamIDs::bezierC2Y, 1 },
         "Bezier C2 Y",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f),
-        0.22f));
+        0.18f));
 
     return { params.begin(), params.end() };
+}
+
+void EchoCatcherAudioProcessor::parameterChanged (const juce::String& parameterID, float newValue)
+{
+    juce::ignoreUnused (parameterID, newValue);
+    recomputeCachedTapGains();
+}
+
+void EchoCatcherAudioProcessor::recomputeCachedTapGains() noexcept
+{
+    const float c1x = c1xParam->load (std::memory_order_relaxed);
+    const float c1y = c1yParam->load (std::memory_order_relaxed);
+    const float c2x = c2xParam->load (std::memory_order_relaxed);
+    const float c2y = c2yParam->load (std::memory_order_relaxed);
+
+    for (int i = 0; i < kNumTaps; ++i)
+    {
+        const float normX = static_cast<float> (i) / static_cast<float> (kNumTaps - 1);
+        const float gain  = evaluateBezierAtX (normX, c1x, c1y, c2x, c2y);
+        cachedTapGains[static_cast<size_t> (i)].store (gain, std::memory_order_release);
+    }
 }
 
 const juce::String EchoCatcherAudioProcessor::getName() const { return JucePlugin_Name; }
@@ -125,10 +162,20 @@ bool EchoCatcherAudioProcessor::producesMidi() const { return false; }
 bool EchoCatcherAudioProcessor::isMidiEffect() const { return false; }
 double EchoCatcherAudioProcessor::getTailLengthSeconds() const { return 8.0; }
 
-int EchoCatcherAudioProcessor::getNumPrograms() { return 1; }
+int EchoCatcherAudioProcessor::getNumPrograms() { return kNumFactoryPresets; }
 int EchoCatcherAudioProcessor::getCurrentProgram() { return 0; }
-void EchoCatcherAudioProcessor::setCurrentProgram (int index) { juce::ignoreUnused (index); }
-const juce::String EchoCatcherAudioProcessor::getProgramName (int index) { juce::ignoreUnused (index); return {}; }
+void EchoCatcherAudioProcessor::setCurrentProgram (int index)
+{
+    if (index >= 0 && index < kNumFactoryPresets)
+        applyFactoryPreset (index);
+}
+const juce::String EchoCatcherAudioProcessor::getProgramName (int index)
+{
+    const auto& presets = getFactoryPresets();
+    if (index >= 0 && index < kNumFactoryPresets)
+        return presets[static_cast<size_t> (index)].name;
+    return {};
+}
 void EchoCatcherAudioProcessor::changeProgramName (int index, const juce::String& newName) { juce::ignoreUnused (index, newName); }
 
 bool EchoCatcherAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -147,12 +194,19 @@ bool EchoCatcherAudioProcessor::isBusesLayoutSupported (const BusesLayout& layou
 
 void EchoCatcherAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    setLatencySamples (0);
     currentSampleRate = sampleRate > 1000.0 ? sampleRate : 44100.0;
 
     delayBufferLength = static_cast<int> (std::ceil (currentSampleRate * kMaxDelaySeconds)) + 64;
     delayBuffer.setSize (2, delayBufferLength);
     delayBuffer.clear();
     delayWritePos = 0;
+
+    fbStateL = 0.0f;
+    fbStateR = 0.0f;
+    duckEnvelope = 0.0f;
+    duckAttackCoeff  = std::exp (-1.0f / (0.004f * static_cast<float> (currentSampleRate)));
+    duckReleaseCoeff = std::exp (-1.0f / (0.220f * static_cast<float> (currentSampleRate)));
 
     const double bpm = hostBpm.load (std::memory_order_relaxed);
     const double stepSamples = getStepSecondsForCurrentSync (bpm) * currentSampleRate;
@@ -195,7 +249,7 @@ void EchoCatcherAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     wetHighPass.prepare (spec);
     wetHighPass.setType (juce::dsp::StateVariableTPTFilterType::highpass);
     wetHighPass.setResonance (0.707f);
-    wetHighPass.setCutoffFrequency (95.0f);
+    wetHighPass.setCutoffFrequency (140.0f);
     wetHighPass.reset();
 
     recordFifo.reset();
@@ -265,17 +319,8 @@ float EchoCatcherAudioProcessor::evaluateBezierAtX (float targetX, float c1x, fl
 std::array<float, EchoCatcherAudioProcessor::kNumTaps> EchoCatcherAudioProcessor::getTapGainsSnapshot() const noexcept
 {
     std::array<float, kNumTaps> gains {};
-    const float c1x = c1xParam->load (std::memory_order_relaxed);
-    const float c1y = c1yParam->load (std::memory_order_relaxed);
-    const float c2x = c2xParam->load (std::memory_order_relaxed);
-    const float c2y = c2yParam->load (std::memory_order_relaxed);
-
     for (int i = 0; i < kNumTaps; ++i)
-    {
-        const float normX = static_cast<float> (i) / static_cast<float> (kNumTaps - 1);
-        gains[static_cast<size_t> (i)] = evaluateBezierAtX (normX, c1x, c1y, c2x, c2y);
-    }
-
+        gains[static_cast<size_t> (i)] = cachedTapGains[static_cast<size_t> (i)].load (std::memory_order_acquire);
     return gains;
 }
 
@@ -340,34 +385,36 @@ void EchoCatcherAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         tapDelaySmoothers[static_cast<size_t> (tap)].setTargetValue (targetDelay);
     }
 
-    const auto tapGains = getTapGainsSnapshot();
+    // Load precomputed Bezier tap gains (zero Bezier math in audio thread)
+    std::array<float, kNumTaps> tapGains {};
+    for (int tap = 0; tap < kNumTaps; ++tap)
+        tapGains[static_cast<size_t> (tap)] = cachedTapGains[static_cast<size_t> (tap)].load (std::memory_order_relaxed);
 
-    if (auditionResetRequested.exchange (false, std::memory_order_relaxed))
+    // 100% Lock-Free & Wait-Free Audition Double-Buffer Read
+    if (auditionResetRequested.exchange (false, std::memory_order_acquire))
         auditionReadPos = 0;
 
-    bool auditionActiveThisBlock = auditionPlaying.load (std::memory_order_relaxed);
+    bool auditionActiveThisBlock = auditionPlaying.load (std::memory_order_acquire);
     const float* audL = nullptr;
     const float* audR = nullptr;
     int audLen = 0;
 
-    const juce::SpinLock::ScopedTryLockType audTryLock (auditionSwapLock);
-    if (auditionActiveThisBlock && audTryLock.isLocked())
+    if (auditionActiveThisBlock)
     {
-        audLen = auditionLengthFrames;
-        if (audLen > 0 && auditionBuffer.getNumChannels() >= 2)
+        const int slot = publishedAuditionSlot.load (std::memory_order_acquire);
+        audioReadingSlot.store (slot, std::memory_order_release);
+        audLen = auditionSlotLengths[static_cast<size_t> (slot)];
+        const auto& slotBuf = auditionSlots[static_cast<size_t> (slot)];
+        if (audLen > 0 && slotBuf.getNumChannels() >= 2 && slotBuf.getNumSamples() >= audLen)
         {
-            audL = auditionBuffer.getReadPointer (0);
-            audR = auditionBuffer.getReadPointer (1);
+            audL = slotBuf.getReadPointer (0);
+            audR = slotBuf.getReadPointer (1);
         }
         else
         {
             auditionActiveThisBlock = false;
-            auditionPlaying.store (false, std::memory_order_relaxed);
+            auditionPlaying.store (false, std::memory_order_release);
         }
-    }
-    else if (auditionActiveThisBlock)
-    {
-        auditionActiveThisBlock = false;
     }
 
     float* outL = buffer.getWritePointer (0);
@@ -395,19 +442,28 @@ void EchoCatcherAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
             else
             {
                 auditionActiveThisBlock = false;
-                auditionPlaying.store (false, std::memory_order_relaxed);
+                auditionPlaying.store (false, std::memory_order_release);
                 auditionPlayheadNorm.store (0.0f, std::memory_order_relaxed);
             }
         }
-
-        delayL[delayWritePos] = inL;
-        delayR[delayWritePos] = inR;
 
         const float fb     = feedbackSmoother.getNextValue();
         const float mix    = dryWetSmoother.getNextValue();
         const float spread = spreadSmoother.getNextValue();
         const float cutoff = filterCutoffSmoother.getNextValue();
         const float active = bypassWetSmoother.getNextValue();
+
+        // Sidechain Vocal Envelope Follower para Ducking automatico
+        const float inputEnv = 0.5f * (std::abs (inL) + std::abs (inR));
+        duckEnvelope = (inputEnv > duckEnvelope)
+            ? (duckAttackCoeff * duckEnvelope + (1.0f - duckAttackCoeff) * inputEnv)
+            : (duckReleaseCoeff * duckEnvelope + (1.0f - duckReleaseCoeff) * inputEnv);
+        const float duckExcess = juce::jmax (0.0f, duckEnvelope - 0.02f);
+        const float duckGain   = juce::jlimit (0.24f, 1.0f, 1.0f / (1.0f + duckExcess * 16.0f));
+
+        // Escribir entrada vocal + retorno calido acotado del bus de feedback
+        delayL[delayWritePos] = inL + fbStateL * (0.16f * fb);
+        delayR[delayWritePos] = inR + fbStateR * (0.16f * fb);
 
         wetLowPass.setCutoffFrequency (cutoff);
 
@@ -443,14 +499,24 @@ void EchoCatcherAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
             wetSumR += tapR * tapWeight;
         }
 
-        wetSumL = std::tanh (wetSumL);
-        wetSumR = std::tanh (wetSumR);
+        // HPF ~140 Hz -> Saturacion armonica suave (tanh) -> LPF -> Sidechain Ducking
+        const float cleanWetL = wetHighPass.processSample (0, wetSumL);
+        const float cleanWetR = wetHighPass.processSample (1, wetSumR);
 
-        wetSumL = wetLowPass.processSample (0, wetHighPass.processSample (0, wetSumL));
-        wetSumR = wetLowPass.processSample (1, wetHighPass.processSample (1, wetSumR));
+        const float warmWetL = std::tanh (cleanWetL * 1.35f) * 0.85f;
+        const float warmWetR = std::tanh (cleanWetR * 1.35f) * 0.85f;
 
-        const float processedL = inL * (1.0f - mix) + wetSumL * mix;
-        const float processedR = inR * (1.0f - mix) + wetSumR * mix;
+        const float toneWetL = wetLowPass.processSample (0, warmWetL);
+        const float toneWetR = wetLowPass.processSample (1, warmWetR);
+
+        fbStateL = toneWetL;
+        fbStateR = toneWetR;
+
+        const float duckedWetL = toneWetL * duckGain;
+        const float duckedWetR = toneWetR * duckGain;
+
+        const float processedL = inL * (1.0f - mix) + duckedWetL * mix;
+        const float processedR = inR * (1.0f - mix) + duckedWetR * mix;
 
         const float finalL = inL * (1.0f - active) + processedL * active;
         const float finalR = inR * (1.0f - active) + processedR * active;
@@ -467,6 +533,8 @@ void EchoCatcherAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
         delayWritePos = (delayWritePos + 1) % delayBufferLength;
     }
+
+    audioReadingSlot.store (-1, std::memory_order_release);
 }
 
 void EchoCatcherAudioProcessor::startCapture()
@@ -673,11 +741,15 @@ void EchoCatcherAudioProcessor::commitMessageBufferToAudioSource()
     applyFiveMsMicroFades (resampled, currentSampleRate);
     const int newLen = resampled.getNumSamples();
 
-    {
-        const juce::SpinLock::ScopedLockType swapLock (auditionSwapLock);
-        auditionBuffer = std::move (resampled);
-        auditionLengthFrames = newLen;
-    }
+    const int currentPub = publishedAuditionSlot.load (std::memory_order_acquire);
+    const int targetSlot = 1 - currentPub;
+
+    while (audioReadingSlot.load (std::memory_order_acquire) == targetSlot)
+        std::this_thread::yield();
+
+    auditionSlots[static_cast<size_t> (targetSlot)] = std::move (resampled);
+    auditionSlotLengths[static_cast<size_t> (targetSlot)] = newLen;
+    publishedAuditionSlot.store (targetSlot, std::memory_order_release);
 }
 
 void EchoCatcherAudioProcessor::triggerAudition()
@@ -752,6 +824,126 @@ std::vector<float> EchoCatcherAudioProcessor::getWaveformPeaks (int numBins) con
     return peaks;
 }
 
+// ============================================================================
+// Factory & User Presets
+// ============================================================================
+const std::array<EchoFactoryPreset, EchoCatcherAudioProcessor::kNumFactoryPresets>& EchoCatcherAudioProcessor::getFactoryPresets() noexcept
+{
+    static const std::array<EchoFactoryPreset, kNumFactoryPresets> presets {{
+        { "Trap Clean 1/4",    1, false, 48.0f, 6400.0f, 45.0f, 38.0f, 0.22f, 0.80f, 0.68f, 0.18f },
+        { "R&B Silky Tail",    1, false, 68.0f, 3100.0f, 72.0f, 46.0f, 0.32f, 0.86f, 0.76f, 0.34f },
+        { "Slapback 1/8 Dot",  2, true,  38.0f, 4800.0f, 35.0f, 42.0f, 0.15f, 0.65f, 0.50f, 0.08f },
+        { "Wide Ping-Pong",    2, false, 64.0f, 8200.0f, 98.0f, 50.0f, 0.28f, 0.88f, 0.74f, 0.30f },
+        { "Lo-Fi Filtered",    0, false, 58.0f, 1450.0f, 55.0f, 52.0f, 0.26f, 0.74f, 0.66f, 0.24f }
+    }};
+    return presets;
+}
+
+juce::File EchoCatcherAudioProcessor::getUserPresetsDirectory()
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("EchoCatcher")
+                   .getChildFile ("Presets");
+    if (! dir.exists())
+        dir.createDirectory();
+    return dir;
+}
+
+std::vector<juce::File> EchoCatcherAudioProcessor::getUserPresetFiles() const
+{
+    auto dir = getUserPresetsDirectory();
+    juce::Array<juce::File> found;
+    dir.findChildFiles (found, juce::File::findFiles, false, "*.xml");
+
+    std::vector<juce::File> result;
+    result.reserve (static_cast<size_t> (found.size()));
+    for (const auto& f : found)
+        result.push_back (f);
+
+    std::sort (result.begin(), result.end(), [] (const juce::File& a, const juce::File& b)
+    {
+        return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0;
+    });
+    return result;
+}
+
+void EchoCatcherAudioProcessor::applyFactoryPreset (int index)
+{
+    if (index < 0 || index >= kNumFactoryPresets)
+        return;
+
+    const auto& p = getFactoryPresets()[static_cast<size_t> (index)];
+    auto setParam = [this] (const char* id, float rawVal)
+    {
+        if (auto* param = apvts.getParameter (id))
+            param->setValueNotifyingHost (param->convertTo0to1 (rawVal));
+    };
+
+    setParam (EchoParamIDs::division,  static_cast<float> (p.divisionIdx));
+    setParam (EchoParamIDs::dotted,    p.dotted ? 1.0f : 0.0f);
+    setParam (EchoParamIDs::feedback,  p.feedback);
+    setParam (EchoParamIDs::filter,    p.filterHz);
+    setParam (EchoParamIDs::spread,    p.spread);
+    setParam (EchoParamIDs::dryWet,    p.dryWet);
+    setParam (EchoParamIDs::bypass,    0.0f);
+    setParam (EchoParamIDs::bezierC1X, p.c1x);
+    setParam (EchoParamIDs::bezierC1Y, p.c1y);
+    setParam (EchoParamIDs::bezierC2X, p.c2x);
+    setParam (EchoParamIDs::bezierC2Y, p.c2y);
+
+    recomputeCachedTapGains();
+    activePresetName = p.name;
+}
+
+bool EchoCatcherAudioProcessor::saveUserPreset (const juce::String& presetName)
+{
+    const auto sanitized = juce::File::createLegalFileName (presetName.trim());
+    if (sanitized.isEmpty())
+        return false;
+
+    auto dir = getUserPresetsDirectory();
+    auto file = dir.getChildFile (sanitized + ".xml");
+
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml (state.createXml());
+    if (xml == nullptr)
+        return false;
+
+    if (! xml->writeTo (file))
+        return false;
+
+    activePresetName = sanitized;
+    return true;
+}
+
+bool EchoCatcherAudioProcessor::loadUserPreset (const juce::File& presetFile)
+{
+    if (! presetFile.existsAsFile())
+        return false;
+
+    std::unique_ptr<juce::XmlElement> xml (juce::XmlDocument::parse (presetFile));
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return false;
+
+    // Preservar los marcadores IN/OUT del recorte vocal actual del usuario
+    const float prevIn  = inPointParam->load (std::memory_order_relaxed);
+    const float prevOut = outPointParam->load (std::memory_order_relaxed);
+
+    apvts.replaceState (juce::ValueTree::fromXml (*xml));
+
+    if (auto* inP = apvts.getParameter (EchoParamIDs::inPoint))
+        inP->setValueNotifyingHost (inP->convertTo0to1 (prevIn));
+    if (auto* outP = apvts.getParameter (EchoParamIDs::outPoint))
+        outP->setValueNotifyingHost (outP->convertTo0to1 (prevOut));
+
+    recomputeCachedTapGains();
+    activePresetName = presetFile.getFileNameWithoutExtension();
+    return true;
+}
+
+// ============================================================================
+// Offline WAV Render (140 Hz HPF + Warm tanh + LPF + Vocal Sidechain Ducking)
+// ============================================================================
 juce::File EchoCatcherAudioProcessor::renderSliceAndEchoesToTempWav()
 {
     juce::AudioBuffer<float> sliceBuffer;
@@ -849,7 +1041,11 @@ juce::File EchoCatcherAudioProcessor::renderSliceAndEchoesToTempWav()
     offlineHpf.prepare (spec);
     offlineHpf.setType (juce::dsp::StateVariableTPTFilterType::highpass);
     offlineHpf.setResonance (0.707f);
-    offlineHpf.setCutoffFrequency (95.0f);
+    offlineHpf.setCutoffFrequency (140.0f);
+
+    const float offAttack  = std::exp (-1.0f / (0.004f * static_cast<float> (renderRate)));
+    const float offRelease = std::exp (-1.0f / (0.220f * static_cast<float> (renderRate)));
+    float offDuckEnv = 0.0f;
 
     float* outL = rendered.getWritePointer (0);
     float* outR = rendered.getWritePointer (1);
@@ -859,11 +1055,21 @@ juce::File EchoCatcherAudioProcessor::renderSliceAndEchoesToTempWav()
         const float dryL = (i < sliceFrames) ? srcL[i] : 0.0f;
         const float dryR = (i < sliceFrames) ? srcR[i] : 0.0f;
 
-        const float satWetL = std::tanh (wetL[i]);
-        const float satWetR = std::tanh (wetR[i]);
+        const float inputEnv = 0.5f * (std::abs (dryL) + std::abs (dryR));
+        offDuckEnv = (inputEnv > offDuckEnv)
+            ? (offAttack * offDuckEnv + (1.0f - offAttack) * inputEnv)
+            : (offRelease * offDuckEnv + (1.0f - offRelease) * inputEnv);
+        const float duckExcess = juce::jmax (0.0f, offDuckEnv - 0.02f);
+        const float duckGain   = juce::jlimit (0.24f, 1.0f, 1.0f / (1.0f + duckExcess * 16.0f));
 
-        const float filtWetL = offlineLpf.processSample (0, offlineHpf.processSample (0, satWetL));
-        const float filtWetR = offlineLpf.processSample (1, offlineHpf.processSample (1, satWetR));
+        const float cleanWetL = offlineHpf.processSample (0, wetL[i]);
+        const float cleanWetR = offlineHpf.processSample (1, wetR[i]);
+
+        const float warmWetL = std::tanh (cleanWetL * 1.35f) * 0.85f;
+        const float warmWetR = std::tanh (cleanWetR * 1.35f) * 0.85f;
+
+        const float filtWetL = offlineLpf.processSample (0, warmWetL) * duckGain;
+        const float filtWetR = offlineLpf.processSample (1, warmWetR) * duckGain;
 
         outL[i] = juce::jlimit (-0.99f, 0.99f, dryL * (1.0f - mix) + filtWetL * mix);
         outR[i] = juce::jlimit (-0.99f, 0.99f, dryR * (1.0f - mix) + filtWetR * mix);
@@ -913,7 +1119,10 @@ void EchoCatcherAudioProcessor::setStateInformation (const void* data, int sizeI
 {
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
     if (xmlState != nullptr && xmlState->hasTagName (apvts.state.getType()))
+    {
         apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
+        recomputeCachedTapGains();
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

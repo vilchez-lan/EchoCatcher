@@ -24,10 +24,27 @@ namespace EchoParamIDs
     inline constexpr const char* bezierC2Y = "bezierC2Y";
 }
 
-class EchoCatcherAudioProcessor final : public juce::AudioProcessor
+struct EchoFactoryPreset
+{
+    const char* name;
+    int divisionIdx;
+    bool dotted;
+    float feedback;
+    float filterHz;
+    float spread;
+    float dryWet;
+    float c1x;
+    float c1y;
+    float c2x;
+    float c2y;
+};
+
+class EchoCatcherAudioProcessor final : public juce::AudioProcessor,
+                                        private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     static constexpr int kNumTaps = 8;
+    static constexpr int kNumFactoryPresets = 5;
     static constexpr double kMaxCaptureSeconds = 10.0;
     static constexpr double kMaxDelaySeconds   = 16.0;
     static constexpr int kRecordFifoFrames     = 131072;
@@ -62,6 +79,7 @@ public:
 
     juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
 
+    // --- Capture & Sample Management ---
     void startCapture();
     void stopCapture();
     bool isCapturing() const noexcept { return capturing.load (std::memory_order_relaxed); }
@@ -85,10 +103,22 @@ public:
     static float evaluateBezierAtX (float targetX, float c1x, float c1y, float c2x, float c2y) noexcept;
     std::array<float, kNumTaps> getTapGainsSnapshot() const noexcept;
 
+    // --- Factory & User Presets (.xml in UserApplicationDataDirectory/EchoCatcher/Presets) ---
+    static const std::array<EchoFactoryPreset, kNumFactoryPresets>& getFactoryPresets() noexcept;
+    static juce::File getUserPresetsDirectory();
+    std::vector<juce::File> getUserPresetFiles() const;
+    void applyFactoryPreset (int index);
+    bool saveUserPreset (const juce::String& presetName);
+    bool loadUserPreset (const juce::File& presetFile);
+    juce::String getActivePresetName() const { return activePresetName; }
+
+    // --- Offline WAV render for DRAG TO TRACK ---
     juce::File renderSliceAndEchoesToTempWav();
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void recomputeCachedTapGains() noexcept;
 
     void commitMessageBufferToAudioSource();
     double getStepSecondsForCurrentSync (double bpm) const noexcept;
@@ -113,6 +143,9 @@ private:
     std::atomic<float>* c2xParam       = nullptr;
     std::atomic<float>* c2yParam       = nullptr;
 
+    // Precomputed Bezier tap gains updated strictly on parameter change (zero per-sample math in processBlock)
+    std::array<std::atomic<float>, kNumTaps> cachedTapGains;
+
     double currentSampleRate = 44100.0;
     std::atomic<double> hostBpm { 120.0 };
 
@@ -127,9 +160,16 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> spreadSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> filterCutoffSmoother;
 
+    // Vocal Sidechain Ducking & Feedback Bus Tone Filters
+    float duckEnvelope = 0.0f;
+    float duckAttackCoeff  = 0.0f;
+    float duckReleaseCoeff = 0.0f;
+    float fbStateL = 0.0f;
+    float fbStateR = 0.0f;
     juce::dsp::StateVariableTPTFilter<float> wetLowPass;
     juce::dsp::StateVariableTPTFilter<float> wetHighPass;
 
+    // Lock-free recording FIFO (Audio Thread -> Message Thread)
     std::atomic<bool> capturing { false };
     juce::AbstractFifo recordFifo { kRecordFifoFrames };
     juce::AudioBuffer<float> recordRingBuffer;
@@ -142,14 +182,17 @@ private:
     juce::AudioBuffer<float> captureAccumBuffer;
     int captureAccumFrames = 0;
 
-    juce::SpinLock auditionSwapLock;
-    juce::AudioBuffer<float> auditionBuffer;
-    int auditionLengthFrames = 0;
-    int auditionReadPos      = 0;
+    // 100% Lock-Free Wait-Free Double-Buffered Audition Playback
+    std::array<juce::AudioBuffer<float>, 2> auditionSlots;
+    std::array<int, 2> auditionSlotLengths { 0, 0 };
+    std::atomic<int> publishedAuditionSlot { 0 };
+    std::atomic<int> audioReadingSlot { -1 };
+    int auditionReadPos = 0;
     std::atomic<bool> auditionPlaying { false };
     std::atomic<bool> auditionResetRequested { false };
     std::atomic<float> auditionPlayheadNorm { 0.0f };
 
+    juce::String activePresetName { "Trap Clean 1/4" };
     std::atomic<int> exportCounter { 1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EchoCatcherAudioProcessor)
