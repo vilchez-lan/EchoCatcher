@@ -34,6 +34,36 @@ jobs:
           }
           Write-Host "Successfully built: $vst3"
 
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultPath) {
+              $iscc = $defaultPath
+            } else {
+              choco install innosetup -y
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            }
+          }
+          & $iscc "installer/EchoCatcher.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
+          $installer = "installer/Output/EchoCatcher_Setup_Win64.exe"
+          if (-not (Test-Path $installer)) {
+            throw "Installer not found at $installer"
+          }
+          Write-Host "Successfully built installer: $installer"
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoCatcher-Windows-Installer
+          path: plugin-vst3/installer/Output/EchoCatcher_Setup_Win64.exe
+          if-no-files-found: error
+
       - name: Upload EchoCatcher.vst3 Artifact
         uses: actions/upload-artifact@v4
         with:
