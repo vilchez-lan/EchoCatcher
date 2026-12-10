@@ -978,7 +978,7 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
       bezierView (p, lookAndFeel),
       dragToTrackButton (p, lookAndFeel)
 {
-    setOpaque (false);
+    setOpaque (true);
     setLookAndFeel (&lookAndFeel);
 
     // Restaurar tema guardado del proyecto
@@ -996,7 +996,8 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
             "Custom"));
     }
 
-    canvas.setOpaque (false);
+    canvas.setOpaque (true);
+    canvas.setBufferedToImage (true);
     addAndMakeVisible (canvas);
     canvas.setBounds (0, 0, kBaseWidth, kBaseHeight);
 
@@ -1121,7 +1122,7 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
 
     setSize (kBaseWidth, kBaseHeight);
     updateDivisionButtonsUI();
-    startTimerHz (60);
+    startTimerHz (30);
 }
 
 EchoCatcherAudioProcessorEditor::~EchoCatcherAudioProcessorEditor()
@@ -1243,49 +1244,20 @@ void EchoCatcherAudioProcessorEditor::handlePresetSelection()
 
 void EchoCatcherAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-
-    const auto& theme = lookAndFeel.getTheme();
-    const auto area = getLocalBounds().toFloat();
-    juce::ColourGradient bgGrad (theme.deepBase, area.getTopLeft(),
-                                 theme.deepReadable, area.getBottomRight(), false);
-    g.setGradientFill (bgGrad);
-    g.fillAll();
+    g.fillAll (lookAndFeel.getTheme().deepReadable);
 }
 
 void EchoCatcherAudioProcessorEditor::resized()
 {
-    const double targetAspect = static_cast<double> (kBaseWidth) / static_cast<double> (kBaseHeight);
-    const int curW = getWidth();
-    const int curH = getHeight();
+    const int curW = juce::jmax (1, getWidth());
+    const int curH = juce::jmax (1, getHeight());
 
-    if (! isEnforcingAspect && curW > 0 && curH > 0)
-    {
-        const int expectedWFromH = juce::jlimit (640, 1920, static_cast<int> (std::round (static_cast<double> (curH) * targetAspect)));
-        const int expectedHFromW = juce::jlimit (413, 1240, static_cast<int> (std::round (static_cast<double> (curW) / targetAspect)));
-
-        if (std::abs (curW - expectedWFromH) > 2)
-        {
-            isEnforcingAspect = true;
-            const bool heightChangedMore = std::abs (curH - prevHeight) >= std::abs (curW - prevWidth);
-            if (heightChangedMore)
-                setSize (expectedWFromH, juce::jlimit (413, 1240, curH));
-            else
-                setSize (juce::jlimit (640, 1920, curW), expectedHFromW);
-            isEnforcingAspect = false;
-            return;
-        }
-    }
-
-    prevWidth  = getWidth();
-    prevHeight = getHeight();
-
-    const float sx = static_cast<float> (prevWidth)  / static_cast<float> (kBaseWidth);
-    const float sy = static_cast<float> (prevHeight) / static_cast<float> (kBaseHeight);
+    const float sx = static_cast<float> (curW) / static_cast<float> (kBaseWidth);
+    const float sy = static_cast<float> (curH) / static_cast<float> (kBaseHeight);
     const float scale = juce::jmin (sx, sy);
 
-    const float offsetX = (static_cast<float> (prevWidth)  - static_cast<float> (kBaseWidth)  * scale) * 0.5f;
-    const float offsetY = (static_cast<float> (prevHeight) - static_cast<float> (kBaseHeight) * scale) * 0.5f;
+    const float offsetX = (static_cast<float> (curW) - static_cast<float> (kBaseWidth)  * scale) * 0.5f;
+    const float offsetY = (static_cast<float> (curH) - static_cast<float> (kBaseHeight) * scale) * 0.5f;
 
     canvas.setBounds (0, 0, kBaseWidth, kBaseHeight);
     canvas.setTransform (juce::AffineTransform::scale (scale).translated (offsetX, offsetY));
@@ -1330,7 +1302,7 @@ void EchoCatcherAudioProcessorEditor::resized()
     placeKnob (spreadSlider,   spreadLabel,   2);
     placeKnob (dryWetSlider,   dryWetLabel,   3);
 
-    resizer.setBounds (prevWidth - 18, prevHeight - 18, 18, 18);
+    resizer.setBounds (curW - 18, curH - 18, 18, 18);
     resizer.toFront (false);
 }
 

@@ -184,9 +184,6 @@ private:
     ScaledCanvas canvas;
     juce::ComponentBoundsConstrainer constrainer;
     juce::ResizableCornerComponent resizer;
-    bool isEnforcingAspect = false;
-    int prevWidth  = kBaseWidth;
-    int prevHeight = kBaseHeight;
 
     // Header Controls (Presets + Theme + Capture + Play Preview + Bypass)
     juce::ComboBox presetCombo;
