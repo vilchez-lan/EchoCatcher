@@ -1112,7 +1112,13 @@ void EchoCatcherAudioProcessor::getStateInformation (juce::MemoryBlock& destData
 {
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    if (xml != nullptr)
+    {
+        xml->setAttribute ("themeIndex",  activeThemeIndex.load (std::memory_order_relaxed));
+        xml->setAttribute ("themeBase",   getCustomThemeBase().toString());
+        xml->setAttribute ("themeAccent", getCustomThemeAccent().toString());
+        copyXmlToBinary (*xml, destData);
+    }
 }
 
 void EchoCatcherAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -1120,6 +1126,15 @@ void EchoCatcherAudioProcessor::setStateInformation (const void* data, int sizeI
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
     if (xmlState != nullptr && xmlState->hasTagName (apvts.state.getType()))
     {
+        if (xmlState->hasAttribute ("themeIndex"))
+        {
+            activeThemeIndex.store (xmlState->getIntAttribute ("themeIndex", 0), std::memory_order_relaxed);
+            customBaseArgb.store (juce::Colour::fromString (xmlState->getStringAttribute ("themeBase", "ff0b6d6e")).getARGB(),
+                                  std::memory_order_relaxed);
+            customAccentArgb.store (juce::Colour::fromString (xmlState->getStringAttribute ("themeAccent", "ffa7d76f")).getARGB(),
+                                    std::memory_order_relaxed);
+        }
+
         apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
         recomputeCachedTapGains();
     }

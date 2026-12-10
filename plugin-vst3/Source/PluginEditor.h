@@ -1,13 +1,14 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include "LiquidGlassLookAndFeel.h"
 
 class WaveformSliceView final : public juce::Component
 {
 public:
-    explicit WaveformSliceView (EchoCatcherAudioProcessor& p);
+    WaveformSliceView (EchoCatcherAudioProcessor& p, const LiquidGlassLookAndFeel& laf);
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -26,6 +27,7 @@ private:
     float normalizedToX (float norm) const noexcept;
 
     EchoCatcherAudioProcessor& processor;
+    const LiquidGlassLookAndFeel& lookAndFeel;
     std::vector<float> cachedPeaks;
     DragTarget activeDrag = DragTarget::None;
     DragTarget hoverTarget = DragTarget::None;
@@ -35,7 +37,7 @@ private:
 class BezierEchoCurveView final : public juce::Component
 {
 public:
-    explicit BezierEchoCurveView (EchoCatcherAudioProcessor& p);
+    BezierEchoCurveView (EchoCatcherAudioProcessor& p, const LiquidGlassLookAndFeel& laf);
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -51,6 +53,7 @@ private:
     juce::Point<float> plotToNorm (juce::Point<float> pt) const noexcept;
 
     EchoCatcherAudioProcessor& processor;
+    const LiquidGlassLookAndFeel& lookAndFeel;
     HandleTarget activeHandle = HandleTarget::None;
     HandleTarget hoverHandle  = HandleTarget::None;
 };
@@ -58,7 +61,7 @@ private:
 class DragToTrackCapsule final : public juce::Component
 {
 public:
-    explicit DragToTrackCapsule (EchoCatcherAudioProcessor& p);
+    DragToTrackCapsule (EchoCatcherAudioProcessor& p, const LiquidGlassLookAndFeel& laf);
 
     void paint (juce::Graphics& g) override;
     void mouseEnter (const juce::MouseEvent& e) override;
@@ -69,6 +72,7 @@ public:
 
 private:
     EchoCatcherAudioProcessor& processor;
+    const LiquidGlassLookAndFeel& lookAndFeel;
     bool hovered = false;
     bool pressed = false;
     bool dragTriggered = false;
@@ -79,7 +83,8 @@ private:
 class PresetSaveOverlay final : public juce::Component
 {
 public:
-    PresetSaveOverlay (std::function<void (const juce::String&)> onConfirm,
+    PresetSaveOverlay (const LiquidGlassLookAndFeel& laf,
+                       std::function<void (const juce::String&)> onConfirm,
                        std::function<void ()> onCancel);
 
     void paint (juce::Graphics& g) override;
@@ -87,11 +92,40 @@ public:
     void openWithDefaultName (const juce::String& defaultName);
 
 private:
+    const LiquidGlassLookAndFeel& lookAndFeel;
     juce::TextEditor nameEditor;
     juce::TextButton confirmBtn { "SAVE XML" };
     juce::TextButton cancelBtn  { "CANCEL" };
     std::function<void (const juce::String&)> confirmCallback;
     std::function<void ()> cancelCallback;
+};
+
+class ThemePickerOverlay final : public juce::Component,
+                                 private juce::ChangeListener
+{
+public:
+    ThemePickerOverlay (const LiquidGlassLookAndFeel& laf,
+                        std::function<void (int)> onSelectPresetTheme,
+                        std::function<void (juce::Colour)> onSelectCustomColour,
+                        std::function<void ()> onClose);
+    ~ThemePickerOverlay() override;
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void syncWithTheme (int activeIdx, juce::Colour currentAccent);
+
+private:
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+
+    const LiquidGlassLookAndFeel& lookAndFeel;
+    std::array<juce::TextButton, 5> themeButtons;
+    juce::TextButton closeBtn { "DONE" };
+    juce::ColourSelector colourSelector;
+
+    std::function<void (int)> presetThemeCallback;
+    std::function<void (juce::Colour)> customColourCallback;
+    std::function<void ()> closeCallback;
+    bool suppressColourCallback = false;
 };
 
 class EchoCatcherAudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -121,6 +155,7 @@ private:
     void updateDivisionButtonsUI();
     void rebuildPresetMenu (const juce::String& selectName = {});
     void handlePresetSelection();
+    void applyDynamicTheme (int themeIdx, juce::Colour baseCol, juce::Colour accentCol, const juce::String& name);
 
     EchoCatcherAudioProcessor& audioProcessor;
     LiquidGlassLookAndFeel lookAndFeel;
@@ -128,25 +163,42 @@ private:
     class ScaledCanvas final : public juce::Component
     {
     public:
-        explicit ScaledCanvas (EchoCatcherAudioProcessor& p) : processor (p) {}
+        ScaledCanvas (EchoCatcherAudioProcessor& p, const LiquidGlassLookAndFeel& laf)
+            : processor (p), lookAndFeel (laf) {}
         void paint (juce::Graphics& g) override;
     private:
         EchoCatcherAudioProcessor& processor;
+        const LiquidGlassLookAndFeel& lookAndFeel;
+    };
+
+    class ThemeSwatchButton final : public juce::TextButton
+    {
+    public:
+        explicit ThemeSwatchButton (const LiquidGlassLookAndFeel& laf)
+            : juce::TextButton ("THEME"), lookAndFeel (laf) {}
+        void paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+    private:
+        const LiquidGlassLookAndFeel& lookAndFeel;
     };
 
     ScaledCanvas canvas;
     juce::ComponentBoundsConstrainer constrainer;
     juce::ResizableCornerComponent resizer;
+    bool isEnforcingAspect = false;
+    int prevWidth  = kBaseWidth;
+    int prevHeight = kBaseHeight;
 
-    // Header Controls (Presets + Capture + Play Preview + Bypass)
+    // Header Controls (Presets + Theme + Capture + Play Preview + Bypass)
     juce::ComboBox presetCombo;
     juce::TextButton savePresetButton { "SAVE" };
+    ThemeSwatchButton themeButton;
     juce::TextButton recButton        { "REC / CAPTURE" };
     juce::TextButton auditionButton   { "PLAY PREVIEW" };
     juce::TextButton bypassButton     { "BYPASS" };
 
     std::vector<juce::File> userPresetFiles;
     PresetSaveOverlay saveOverlay;
+    ThemePickerOverlay themeOverlay;
 
     WaveformSliceView waveformView;
     BezierEchoCurveView bezierView;

@@ -1,44 +1,124 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+#include <array>
 #include <cmath>
 
-namespace OceanBreeze
+struct DynamicGlassTheme
 {
-    inline const juce::Colour kDeepBase       { 0xff0B6D6E }; // Ocean Depths
-    inline const juce::Colour kDeepReadable   { 0xff063B3C }; // Ocean Depths (Readable)
-    inline const juce::Colour kWaveAccent     { 0xff24A9B8 }; // Aqua Current
-    inline const juce::Colour kActiveControl  { 0xff63C48E }; // Verdant Breeze
-    inline const juce::Colour kActiveLime     { 0xffA7D76F }; // Lime Radiance
-    inline const juce::Colour kGlassSpecular  { 0xffDDE88E }; // Sunlit Glow
-    inline const juce::Colour kCrystalText    { 0xffF3FBF7 }; // Luminous Mist
+    juce::String name;
+    juce::Colour deepBase;
+    juce::Colour deepReadable;
+    juce::Colour waveAccent;
+    juce::Colour activeControl;
+    juce::Colour activeLime;
+    juce::Colour glassSpecular;
+    juce::Colour crystalText;
 
+    static DynamicGlassTheme fromBaseAndAccent (juce::Colour base,
+                                                  juce::Colour accent,
+                                                  const juce::String& themeName = "Custom")
+    {
+        DynamicGlassTheme t;
+        t.name          = themeName;
+        t.deepBase      = base;
+        t.deepReadable  = base.darker (0.58f).withMultipliedSaturation (1.05f);
+        t.activeLime    = accent;
+        t.waveAccent    = base.interpolatedWith (accent, 0.48f).brighter (0.28f);
+        t.activeControl = t.waveAccent.interpolatedWith (accent, 0.60f);
+        t.glassSpecular = accent.interpolatedWith (juce::Colours::white, 0.54f);
+        t.crystalText   = accent.interpolatedWith (juce::Colours::white, 0.90f);
+        return t;
+    }
+
+    static const std::array<DynamicGlassTheme, 5>& getBuiltinThemes()
+    {
+        static const std::array<DynamicGlassTheme, 5> themes {{
+            {
+                "Ocean Breeze",
+                juce::Colour { 0xff0B6D6E },
+                juce::Colour { 0xff063B3C },
+                juce::Colour { 0xff24A9B8 },
+                juce::Colour { 0xff63C48E },
+                juce::Colour { 0xffA7D76F },
+                juce::Colour { 0xffDDE88E },
+                juce::Colour { 0xffF3FBF7 }
+            },
+            {
+                "Neon Emerald",
+                juce::Colour { 0xff074F3B },
+                juce::Colour { 0xff03291E },
+                juce::Colour { 0xff10B981 },
+                juce::Colour { 0xff34D399 },
+                juce::Colour { 0xff86EFAC },
+                juce::Colour { 0xffD1FAE5 },
+                juce::Colour { 0xffF0FDF4 }
+            },
+            {
+                "Solar Amber",
+                juce::Colour { 0xff6B340B },
+                juce::Colour { 0xff361804 },
+                juce::Colour { 0xffE07A16 },
+                juce::Colour { 0xffF59E0B },
+                juce::Colour { 0xffFCD34D },
+                juce::Colour { 0xffFEF08A },
+                juce::Colour { 0xffFFFBEB }
+            },
+            {
+                "Cyber Violet",
+                juce::Colour { 0xff3B1768 },
+                juce::Colour { 0xff1D0A38 },
+                juce::Colour { 0xff8B5CF6 },
+                juce::Colour { 0xffC084FC },
+                juce::Colour { 0xffF472B6 },
+                juce::Colour { 0xffFBCFE8 },
+                juce::Colour { 0xffFAF5FF }
+            },
+            {
+                "Pure Frost",
+                juce::Colour { 0xff1D3A4E },
+                juce::Colour { 0xff0D1F2C },
+                juce::Colour { 0xff5EA8E6 },
+                juce::Colour { 0xff93C5FD },
+                juce::Colour { 0xffBAE6FD },
+                juce::Colour { 0xffE2E8F0 },
+                juce::Colour { 0xffF8FAFC }
+            }
+        }};
+        return themes;
+    }
+};
+
+namespace LiquidGlassRenderer
+{
     inline void drawLiquidGlassCapsule (juce::Graphics& g,
                                         juce::Rectangle<float> bounds,
                                         float cornerRadius,
                                         bool isActive,
-                                        bool isHighlighted = false,
-                                        float tintOpacity = 0.36f)
+                                        bool isHighlighted,
+                                        float tintOpacity,
+                                        const DynamicGlassTheme& theme)
     {
         if (bounds.isEmpty())
             return;
 
         const float radius = juce::jmin (cornerRadius, bounds.getWidth() * 0.5f, bounds.getHeight() * 0.5f);
 
-        // Sombra suave de profundidad sin artefactos opacos
+        // Sombra suave de profundidad
         juce::Path outerPath;
         outerPath.addRoundedRectangle (bounds, radius);
-        juce::DropShadow shadow (kDeepReadable.withAlpha (0.52f), 10, { 0, 4 });
+        juce::DropShadow shadow (theme.deepReadable.withAlpha (0.55f), 10, { 0, 4 });
         shadow.drawForPath (g, outerPath);
 
-        // Capa de cristal translúcido con contraste controlado para Windows / FL Studio
+        // Cuerpo de vidrio translucido con tinte dinamico
         const juce::Colour topFill = isActive
-            ? kActiveControl.withAlpha (juce::jmin (0.72f, tintOpacity + 0.18f))
-            : kWaveAccent.withAlpha (juce::jmin (0.42f, tintOpacity * 0.65f));
+            ? theme.activeControl.withAlpha (juce::jmin (0.74f, tintOpacity + 0.18f))
+            : theme.waveAccent.withAlpha (juce::jmin (0.44f, tintOpacity * 0.68f));
         const juce::Colour midFill = isActive
-            ? kDeepBase.withAlpha (juce::jmin (0.76f, tintOpacity + 0.22f))
-            : kDeepBase.withAlpha (tintOpacity);
-        const juce::Colour botFill = kDeepReadable.withAlpha (juce::jmin (0.86f, tintOpacity + 0.34f));
+            ? theme.deepBase.withAlpha (juce::jmin (0.78f, tintOpacity + 0.22f))
+            : theme.deepBase.withAlpha (tintOpacity);
+        const juce::Colour botFill = theme.deepReadable.withAlpha (juce::jmin (0.88f, tintOpacity + 0.34f));
 
         juce::ColourGradient bodyGrad (topFill, bounds.getTopLeft(),
                                        botFill, bounds.getBottomLeft(), false);
@@ -46,33 +126,33 @@ namespace OceanBreeze
         g.setGradientFill (bodyGrad);
         g.fillRoundedRectangle (bounds, radius);
 
-        // Brillo especular interno superior (menisco de vidrio)
+        // Reflejo liquido superior (menisco)
         auto sheenBounds = bounds.reduced (2.5f, 2.0f);
-        sheenBounds.setHeight (juce::jmax (4.0f, sheenBounds.getHeight() * 0.42f));
+        sheenBounds.setHeight (juce::jmax (4.0f, sheenBounds.getHeight() * 0.44f));
         const float sheenRadius = juce::jmax (2.0f, radius - 2.0f);
 
         juce::ColourGradient sheenGrad (
-            kCrystalText.withAlpha (isHighlighted ? 0.30f : (isActive ? 0.24f : 0.16f)),
+            theme.crystalText.withAlpha (isHighlighted ? 0.32f : (isActive ? 0.26f : 0.17f)),
             sheenBounds.getTopLeft(),
-            kWaveAccent.withAlpha (0.0f),
+            theme.waveAccent.withAlpha (0.0f),
             sheenBounds.getBottomLeft(),
             false);
         g.setGradientFill (sheenGrad);
         g.fillRoundedRectangle (sheenBounds, sheenRadius);
 
-        // Borde especular interno de 1.5 px (#DDE88E / #F3FBF7)
+        // Borde especular interno de 1.5 px
         auto innerRim = bounds.reduced (0.75f);
         const float rimRadius = juce::jmax (2.0f, radius - 0.75f);
 
         const juce::Colour rimTop = isHighlighted
-            ? kCrystalText.withAlpha (0.95f)
-            : (isActive ? kCrystalText.withAlpha (0.88f) : kGlassSpecular.withAlpha (0.64f));
+            ? theme.crystalText.withAlpha (0.96f)
+            : (isActive ? theme.crystalText.withAlpha (0.90f) : theme.glassSpecular.withAlpha (0.68f));
         const juce::Colour rimMid = isActive
-            ? kGlassSpecular.withAlpha (0.72f)
-            : kWaveAccent.withAlpha (0.46f);
+            ? theme.glassSpecular.withAlpha (0.76f)
+            : theme.waveAccent.withAlpha (0.50f);
         const juce::Colour rimBot = isActive
-            ? kActiveLime.withAlpha (0.55f)
-            : kCrystalText.withAlpha (0.24f);
+            ? theme.activeLime.withAlpha (0.58f)
+            : theme.crystalText.withAlpha (0.26f);
 
         juce::ColourGradient rimGrad (rimTop, innerRim.getTopLeft(),
                                       rimBot, innerRim.getBottomRight(), false);
@@ -87,17 +167,27 @@ class LiquidGlassLookAndFeel final : public juce::LookAndFeel_V4
 public:
     LiquidGlassLookAndFeel()
     {
-        setColour (juce::Slider::textBoxTextColourId,       OceanBreeze::kCrystalText);
-        setColour (juce::Slider::textBoxBackgroundColourId, OceanBreeze::kDeepReadable.withAlpha (0.58f));
-        setColour (juce::Slider::textBoxOutlineColourId,    OceanBreeze::kGlassSpecular.withAlpha (0.45f));
-        setColour (juce::Label::textColourId,               OceanBreeze::kCrystalText);
-        setColour (juce::ComboBox::textColourId,            OceanBreeze::kCrystalText);
-        setColour (juce::ComboBox::arrowColourId,           OceanBreeze::kGlassSpecular);
-        setColour (juce::PopupMenu::backgroundColourId,     OceanBreeze::kDeepReadable);
-        setColour (juce::PopupMenu::textColourId,           OceanBreeze::kCrystalText);
-        setColour (juce::PopupMenu::highlightedBackgroundColourId, OceanBreeze::kActiveControl.withAlpha (0.45f));
-        setColour (juce::PopupMenu::highlightedTextColourId,       OceanBreeze::kCrystalText);
+        applyTheme (DynamicGlassTheme::getBuiltinThemes()[0]);
     }
+
+    void applyTheme (const DynamicGlassTheme& newTheme)
+    {
+        theme = newTheme;
+        setColour (juce::Slider::textBoxTextColourId,             theme.crystalText);
+        setColour (juce::Slider::textBoxBackgroundColourId,       theme.deepReadable.withAlpha (0.58f));
+        setColour (juce::Slider::textBoxOutlineColourId,          theme.glassSpecular.withAlpha (0.48f));
+        setColour (juce::Label::textColourId,                     theme.crystalText);
+        setColour (juce::ComboBox::textColourId,                  theme.crystalText);
+        setColour (juce::ComboBox::arrowColourId,                 theme.glassSpecular);
+        setColour (juce::PopupMenu::backgroundColourId,           theme.deepReadable);
+        setColour (juce::PopupMenu::textColourId,                 theme.crystalText);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, theme.activeControl.withAlpha (0.45f));
+        setColour (juce::PopupMenu::highlightedTextColourId,       theme.crystalText);
+        setColour (juce::ColourSelector::backgroundColourId,      juce::Colours::transparentBlack);
+        setColour (juce::ColourSelector::labelTextColourId,       theme.crystalText);
+    }
+
+    const DynamicGlassTheme& getTheme() const noexcept { return theme; }
 
     void drawRotarySlider (juce::Graphics& g,
                            int x, int y, int width, int height,
@@ -123,7 +213,7 @@ public:
         juce::Path bgTrack;
         bgTrack.addCentredArc (centre.x, centre.y, trackRadius, trackRadius,
                                0.0f, rotaryStartAngle, rotaryEndAngle, true);
-        g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.82f * alphaMul));
+        g.setColour (theme.deepReadable.withAlpha (0.82f * alphaMul));
         g.strokePath (bgTrack, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         const float valueAngle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
@@ -132,23 +222,24 @@ public:
             juce::Path activeArc;
             activeArc.addCentredArc (centre.x, centre.y, trackRadius, trackRadius,
                                      0.0f, rotaryStartAngle, valueAngle, true);
-            juce::ColourGradient arcGrad (OceanBreeze::kWaveAccent.withAlpha (alphaMul),
+            juce::ColourGradient arcGrad (theme.waveAccent.withAlpha (alphaMul),
                                           dialArea.getBottomLeft(),
-                                          OceanBreeze::kActiveLime.withAlpha (alphaMul),
+                                          theme.activeLime.withAlpha (alphaMul),
                                           dialArea.getTopRight(),
                                           false);
-            arcGrad.addColour (0.55, OceanBreeze::kActiveControl.withAlpha (alphaMul));
+            arcGrad.addColour (0.55, theme.activeControl.withAlpha (alphaMul));
             g.setGradientFill (arcGrad);
             g.strokePath (activeArc, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
         const auto coreDial = dialArea.reduced (9.5f);
-        OceanBreeze::drawLiquidGlassCapsule (g,
-                                             coreDial,
-                                             coreDial.getWidth() * 0.5f,
-                                             hovered && enabled,
-                                             hovered && enabled,
-                                             enabled ? 0.50f : 0.28f);
+        LiquidGlassRenderer::drawLiquidGlassCapsule (g,
+                                                     coreDial,
+                                                     coreDial.getWidth() * 0.5f,
+                                                     hovered && enabled,
+                                                     hovered && enabled,
+                                                     enabled ? 0.50f : 0.28f,
+                                                     theme);
 
         const auto innerCenter = coreDial.getCentre();
         const float coreRadius = coreDial.getWidth() * 0.5f;
@@ -162,10 +253,10 @@ public:
             innerCenter.x + (coreRadius * 0.25f) * std::sin (valueAngle),
             innerCenter.y - (coreRadius * 0.25f) * std::cos (valueAngle));
 
-        g.setColour (OceanBreeze::kCrystalText.withAlpha (0.95f * alphaMul));
+        g.setColour (theme.crystalText.withAlpha (0.95f * alphaMul));
         g.drawLine (lineStart.x, lineStart.y, thumbPos.x, thumbPos.y, 2.2f);
 
-        g.setColour (OceanBreeze::kGlassSpecular.withAlpha (alphaMul));
+        g.setColour (theme.glassSpecular.withAlpha (alphaMul));
         g.fillEllipse (thumbPos.x - 2.6f, thumbPos.y - 2.6f, 5.2f, 5.2f);
     }
 
@@ -181,16 +272,17 @@ public:
         const bool isOn = button.getToggleState();
         const bool highlight = shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown;
 
-        OceanBreeze::drawLiquidGlassCapsule (g,
-                                             bounds,
-                                             bounds.getHeight() * 0.5f,
-                                             isOn,
-                                             highlight,
-                                             isOn ? 0.52f : 0.36f);
+        LiquidGlassRenderer::drawLiquidGlassCapsule (g,
+                                                     bounds,
+                                                     bounds.getHeight() * 0.5f,
+                                                     isOn,
+                                                     highlight,
+                                                     isOn ? 0.54f : 0.38f,
+                                                     theme);
 
         if (shouldDrawButtonAsDown)
         {
-            g.setColour (OceanBreeze::kCrystalText.withAlpha (0.14f));
+            g.setColour (theme.crystalText.withAlpha (0.16f));
             g.fillRoundedRectangle (bounds, bounds.getHeight() * 0.5f);
         }
     }
@@ -203,8 +295,8 @@ public:
         juce::ignoreUnused (shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
 
         const bool isOn = button.getToggleState();
-        g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-        g.setColour (isOn ? OceanBreeze::kCrystalText : OceanBreeze::kCrystalText.withAlpha (0.90f));
+        g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+        g.setColour (isOn ? theme.crystalText : theme.crystalText.withAlpha (0.92f));
         g.drawFittedText (button.getButtonText(),
                           button.getLocalBounds().reduced (8, 2),
                           juce::Justification::centred,
@@ -221,37 +313,37 @@ public:
         const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, static_cast<float> (width), static_cast<float> (height)).reduced (1.5f);
         const bool highlight = box.isMouseOver() || isButtonDown;
 
-        OceanBreeze::drawLiquidGlassCapsule (g,
-                                             bounds,
-                                             bounds.getHeight() * 0.5f,
-                                             false,
-                                             highlight,
-                                             0.42f);
+        LiquidGlassRenderer::drawLiquidGlassCapsule (g,
+                                                     bounds,
+                                                     bounds.getHeight() * 0.5f,
+                                                     false,
+                                                     highlight,
+                                                     0.42f,
+                                                     theme);
 
-        // Flecha cristalina derecha
-        const float arrowX = static_cast<float> (width) - 18.0f;
+        const float arrowX = static_cast<float> (width) - 16.0f;
         const float arrowY = static_cast<float> (height) * 0.5f - 2.0f;
         juce::Path arrow;
         arrow.startNewSubPath (arrowX - 4.0f, arrowY);
         arrow.lineTo (arrowX, arrowY + 4.5f);
         arrow.lineTo (arrowX + 4.0f, arrowY);
-        g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.92f));
+        g.setColour (theme.glassSpecular.withAlpha (0.92f));
         g.strokePath (arrow, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
     void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
     {
-        label.setBounds (12, 2, box.getWidth() - 32, box.getHeight() - 4);
+        label.setBounds (12, 2, box.getWidth() - 30, box.getHeight() - 4);
         label.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
-        label.setColour (juce::Label::textColourId, OceanBreeze::kCrystalText);
+        label.setColour (juce::Label::textColourId, theme.crystalText);
     }
 
     void drawPopupMenuBackground (juce::Graphics& g, int width, int height) override
     {
         const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, static_cast<float> (width), static_cast<float> (height));
-        g.setColour (OceanBreeze::kDeepReadable.withAlpha (0.96f));
+        g.setColour (theme.deepReadable.withAlpha (0.96f));
         g.fillRoundedRectangle (bounds, 10.0f);
-        g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.65f));
+        g.setColour (theme.glassSpecular.withAlpha (0.68f));
         g.drawRoundedRectangle (bounds.reduced (0.75f), 9.5f, 1.5f);
     }
 
@@ -271,7 +363,7 @@ public:
 
         if (isSeparator)
         {
-            g.setColour (OceanBreeze::kWaveAccent.withAlpha (0.28f));
+            g.setColour (theme.waveAccent.withAlpha (0.28f));
             g.fillRect (area.reduced (10, 0).withHeight (1).withCentre (area.getCentre()));
             return;
         }
@@ -279,15 +371,18 @@ public:
         auto r = area.reduced (4, 2).toFloat();
         if (isHighlighted && isActive)
         {
-            g.setColour (OceanBreeze::kActiveControl.withAlpha (0.36f));
+            g.setColour (theme.activeControl.withAlpha (0.38f));
             g.fillRoundedRectangle (r, 6.0f);
-            g.setColour (OceanBreeze::kGlassSpecular.withAlpha (0.75f));
+            g.setColour (theme.glassSpecular.withAlpha (0.75f));
             g.drawRoundedRectangle (r, 6.0f, 1.0f);
         }
 
         g.setFont (juce::Font (juce::FontOptions (12.0f, isActive ? juce::Font::bold : juce::Font::plain)));
-        g.setColour (isActive ? (isTicked ? OceanBreeze::kActiveLime : OceanBreeze::kCrystalText)
-                              : OceanBreeze::kGlassSpecular.withAlpha (0.65f));
+        g.setColour (isActive ? (isTicked ? theme.activeLime : theme.crystalText)
+                              : theme.glassSpecular.withAlpha (0.65f));
         g.drawText ((isTicked ? ">  " : "   ") + text, r.reduced (6.0f, 0.0f), juce::Justification::centredLeft, true);
     }
+
+private:
+    DynamicGlassTheme theme;
 };

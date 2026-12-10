@@ -112,6 +112,17 @@ public:
     bool loadUserPreset (const juce::File& presetFile);
     juce::String getActivePresetName() const { return activePresetName; }
 
+    // --- Liquid Glass Theme State ---
+    void setThemeState (int themeIdx, juce::Colour baseCol, juce::Colour accentCol) noexcept
+    {
+        activeThemeIndex.store (themeIdx, std::memory_order_relaxed);
+        customBaseArgb.store (baseCol.getARGB(), std::memory_order_relaxed);
+        customAccentArgb.store (accentCol.getARGB(), std::memory_order_relaxed);
+    }
+    int getThemeIndex() const noexcept { return activeThemeIndex.load (std::memory_order_relaxed); }
+    juce::Colour getCustomThemeBase() const noexcept { return juce::Colour (customBaseArgb.load (std::memory_order_relaxed)); }
+    juce::Colour getCustomThemeAccent() const noexcept { return juce::Colour (customAccentArgb.load (std::memory_order_relaxed)); }
+
     // --- Offline WAV render for DRAG TO TRACK ---
     juce::File renderSliceAndEchoesToTempWav();
 
@@ -193,6 +204,9 @@ private:
     std::atomic<float> auditionPlayheadNorm { 0.0f };
 
     juce::String activePresetName { "Trap Clean 1/4" };
+    std::atomic<int> activeThemeIndex { 0 };
+    std::atomic<juce::uint32> customBaseArgb { 0xff0B6D6E };
+    std::atomic<juce::uint32> customAccentArgb { 0xffA7D76F };
     std::atomic<int> exportCounter { 1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EchoCatcherAudioProcessor)
