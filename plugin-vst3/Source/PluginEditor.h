@@ -112,7 +112,7 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
-    void syncWithTheme (int activeIdx, juce::Colour currentAccent);
+    void syncWithTheme (int activeIdx, juce::Colour currentBase, bool updateSelector = true);
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;

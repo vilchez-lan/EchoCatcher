@@ -47,13 +47,20 @@ void WaveformSliceView::refreshFromProcessor()
 
 void WaveformSliceView::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
     LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 18.0f, fileDragOver, fileDragOver, 0.54f, theme);
 
     const auto plot = getWavePlotBounds();
-    g.setColour (theme.deepReadable.withAlpha (0.68f));
+    g.setColour (theme.deepReadable.withAlpha (theme.isLight ? 0.58f : 0.72f));
     g.fillRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f);
+    if (theme.isLight)
+    {
+        g.setColour (theme.crystalText.withAlpha (0.14f));
+        g.drawRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f, 1.0f);
+    }
 
     g.setColour (theme.waveAccent.withAlpha (0.22f));
     g.drawHorizontalLine (static_cast<int> (plot.getCentreY()), plot.getX(), plot.getRight());
@@ -66,13 +73,13 @@ void WaveformSliceView::paint (juce::Graphics& g)
     const float outX = normalizedToX (outNorm);
 
     const juce::Rectangle<float> selectedRect (inX, plot.getY(), outX - inX, plot.getHeight());
-    g.setColour (theme.activeControl.withAlpha (0.12f));
+    g.setColour (theme.activeControl.withAlpha (theme.isLight ? 0.14f : 0.12f));
     g.fillRect (selectedRect);
 
     if (! processor.hasSourceAudio())
     {
-        g.setColour (theme.crystalText.withAlpha (0.82f));
-        g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+        g.setColour (theme.crystalText.withAlpha (0.86f));
+        g.setFont (LiquidGlassTypography::makeFont (15, true));
         g.drawText (fileDragOver ? "DROP .WAV OR .AIFF SAMPLE HERE"
                                  : "DRAG .WAV / .AIFF FROM FL STUDIO OR PRESS REC / CAPTURE",
                     plot, juce::Justification::centred);
@@ -93,12 +100,12 @@ void WaveformSliceView::paint (juce::Graphics& g)
             const float barX = plot.getX() + static_cast<float> (i) * binW;
 
             g.setColour (inside ? theme.waveAccent
-                                : theme.deepBase.withAlpha (0.55f));
+                                : theme.waveAccent.withAlpha (0.28f));
             g.fillRoundedRectangle (barX, midY - barH, juce::jmax (1.5f, binW - 1.2f), barH * 2.0f, 1.0f);
 
             if (inside && amp > 0.25f)
             {
-                g.setColour (theme.activeLime.withAlpha (0.38f));
+                g.setColour (theme.activeLime.withAlpha (theme.isLight ? 0.34f : 0.42f));
                 g.fillRoundedRectangle (barX, midY - barH * 0.45f, juce::jmax (1.5f, binW - 1.2f), barH * 0.9f, 1.0f);
             }
         }
@@ -120,7 +127,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
         fadeInPath.lineTo (inX + fadeVisualPx, plot.getY());
         fadeInPath.lineTo (inX, plot.getY());
         fadeInPath.closeSubPath();
-        g.setColour (theme.deepReadable.withAlpha (0.55f));
+        g.setColour (theme.deepReadable.withAlpha (theme.isLight ? 0.45f : 0.62f));
         g.fillPath (fadeInPath);
 
         juce::Path fadeOutPath;
@@ -139,7 +146,7 @@ void WaveformSliceView::paint (juce::Graphics& g)
         const juce::Rectangle<float> pill (mx - 18.0f, plot.getY() - 20.0f, 36.0f, 17.0f);
         LiquidGlassRenderer::drawLiquidGlassCapsule (g, pill, 8.5f, true, active, 0.68f, theme);
         g.setColour (theme.crystalText);
-        g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+        g.setFont (LiquidGlassTypography::makeFont (10, true));
         g.drawText (tag, pill, juce::Justification::centred);
     };
 
@@ -148,8 +155,8 @@ void WaveformSliceView::paint (juce::Graphics& g)
     drawMarker (outX, "OUT", theme.activeLime,
                 activeDrag == DragTarget::OutMarker || hoverTarget == DragTarget::OutMarker);
 
-    g.setColour (theme.crystalText.withAlpha (0.92f));
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setColour (theme.crystalText.withAlpha (0.94f));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.drawText (processor.getSourceLabel(),
                 juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 6.0f, bounds.getWidth() * 0.55f, 18.0f),
                 juce::Justification::centredLeft);
@@ -160,7 +167,8 @@ void WaveformSliceView::paint (juce::Graphics& g)
         ? ("SLICE: " + juce::String (sliceMs, 0) + " ms  |  5ms MICRO-FADE")
         : "READY FOR CAPTURE";
 
-    g.setColour (theme.glassSpecular.withAlpha (0.92f));
+    g.setColour (theme.isLight ? theme.crystalText.withAlpha (0.76f) : theme.glassSpecular.withAlpha (0.92f));
+    g.setFont (LiquidGlassTypography::makeFont (11, true));
     g.drawText (infoText,
                 juce::Rectangle<float> (bounds.getX() + bounds.getWidth() * 0.45f, bounds.getY() + 6.0f,
                                         bounds.getWidth() * 0.55f - 16.0f, 18.0f),
@@ -283,27 +291,34 @@ juce::Point<float> BezierEchoCurveView::plotToNorm (juce::Point<float> pt) const
 
 void BezierEchoCurveView::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
     LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 18.0f, false, false, 0.46f, theme);
 
     g.setColour (theme.crystalText);
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.drawText ("BEZIER 8-TAP ECHO DECAY",
                 juce::Rectangle<float> (bounds.getX() + 16.0f, bounds.getY() + 7.0f, 220.0f, 18.0f),
                 juce::Justification::centredLeft);
 
-    g.setColour (theme.glassSpecular.withAlpha (0.86f));
-    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::plain)));
+    g.setColour (theme.isLight ? theme.crystalText.withAlpha (0.72f) : theme.glassSpecular.withAlpha (0.86f));
+    g.setFont (LiquidGlassTypography::makeFont (11, false));
     g.drawText ("DRAG NODES TO SCULPT TAIL",
                 juce::Rectangle<float> (bounds.getRight() - 185.0f, bounds.getY() + 7.0f, 170.0f, 18.0f),
                 juce::Justification::centredRight);
 
     const auto plot = getPlotBounds();
-    g.setColour (theme.deepReadable.withAlpha (0.64f));
+    g.setColour (theme.deepReadable.withAlpha (theme.isLight ? 0.56f : 0.68f));
     g.fillRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f);
+    if (theme.isLight)
+    {
+        g.setColour (theme.crystalText.withAlpha (0.14f));
+        g.drawRoundedRectangle (plot.expanded (6.0f, 4.0f), 10.0f, 1.0f);
+    }
 
-    g.setColour (theme.waveAccent.withAlpha (0.16f));
+    g.setColour ((theme.isLight ? theme.crystalText : theme.waveAccent).withAlpha (theme.isLight ? 0.12f : 0.18f));
     for (int r = 1; r <= 3; ++r)
     {
         const float y = plot.getY() + plot.getHeight() * (static_cast<float> (r) / 4.0f);
@@ -330,17 +345,17 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
         const juce::Rectangle<float> barRect (cx - barWidth * 0.5f, plot.getBottom() - tapH, barWidth, tapH);
         if (tapH > 2.0f)
         {
-            juce::ColourGradient barGrad (theme.activeLime.withAlpha (0.82f), barRect.getTopLeft(),
-                                          theme.waveAccent.withAlpha (0.30f), barRect.getBottomLeft(), false);
+            juce::ColourGradient barGrad (theme.activeLime.withAlpha (0.84f), barRect.getTopLeft(),
+                                          theme.waveAccent.withAlpha (0.34f), barRect.getBottomLeft(), false);
             g.setGradientFill (barGrad);
             g.fillRoundedRectangle (barRect, 4.0f);
 
-            g.setColour (theme.glassSpecular.withAlpha (0.94f));
+            g.setColour ((theme.isLight ? theme.crystalText : theme.glassSpecular).withAlpha (0.85f));
             g.fillRoundedRectangle (barRect.getX(), barRect.getY(), barWidth, 2.5f, 1.2f);
         }
 
-        g.setColour (theme.crystalText.withAlpha (0.62f));
-        g.setFont (juce::Font (juce::FontOptions (9.5f, juce::Font::bold)));
+        g.setColour (theme.crystalText.withAlpha (0.74f));
+        g.setFont (LiquidGlassTypography::makeFont (10, true));
         g.drawText (juce::String (i + 1),
                     static_cast<int> (cx - 8.0f), static_cast<int> (plot.getBottom() - 14.0f),
                     16, 13, juce::Justification::centred);
@@ -355,14 +370,14 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
     curve.startNewSubPath (p0);
     curve.cubicTo (p1, p2, p3);
 
-    g.setColour (theme.activeControl.withAlpha (0.36f));
+    g.setColour (theme.activeControl.withAlpha (theme.isLight ? 0.28f : 0.36f));
     g.strokePath (curve, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     juce::ColourGradient curveGrad (theme.activeLime, p0, theme.waveAccent, p3, false);
     g.setGradientFill (curveGrad);
     g.strokePath (curve, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setColour (theme.glassSpecular.withAlpha (0.36f));
+    g.setColour ((theme.isLight ? theme.crystalText : theme.glassSpecular).withAlpha (0.34f));
     g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.2f);
     g.drawLine (p3.x, p3.y, p2.x, p2.y, 1.2f);
 
@@ -371,7 +386,7 @@ void BezierEchoCurveView::paint (juce::Graphics& g)
         const float r = active ? 8.5f : 7.0f;
         const juce::Rectangle<float> nodeBounds (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f);
         LiquidGlassRenderer::drawLiquidGlassCapsule (g, nodeBounds, r, true, active, 0.72f, theme);
-        g.setColour (active ? theme.crystalText : theme.glassSpecular);
+        g.setColour (active ? theme.crystalText : (theme.isLight ? theme.crystalText : theme.glassSpecular));
         g.fillEllipse (pt.x - 2.5f, pt.y - 2.5f, 5.0f, 5.0f);
     };
 
@@ -484,6 +499,8 @@ DragToTrackCapsule::DragToTrackCapsule (EchoCatcherAudioProcessor& p, const Liqu
 
 void DragToTrackCapsule::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
     const bool ready = processor.hasSourceAudio();
@@ -493,14 +510,15 @@ void DragToTrackCapsule::paint (juce::Graphics& g)
                                                  bounds.getHeight() * 0.5f,
                                                  ready,
                                                  hovered || pressed,
-                                                 ready ? 0.56f : 0.34f,
+                                                 ready ? 0.56f : 0.36f,
                                                  theme);
 
     const float iconSize = 26.0f;
     const juce::Rectangle<float> iconBox (bounds.getX() + 24.0f,
                                           bounds.getCentreY() - iconSize * 0.5f,
                                           iconSize, iconSize);
-    g.setColour (ready ? theme.glassSpecular : theme.crystalText.withAlpha (0.45f));
+    g.setColour (ready ? (theme.isLight ? theme.crystalText : theme.glassSpecular)
+                       : theme.crystalText.withAlpha (0.45f));
     g.drawRoundedRectangle (iconBox, 7.0f, 1.5f);
 
     const float cx = iconBox.getCentreX();
@@ -511,7 +529,7 @@ void DragToTrackCapsule::paint (juce::Graphics& g)
 
     const auto textArea = bounds.withTrimmedLeft (62.0f).withTrimmedRight (20.0f);
     g.setColour (ready ? theme.crystalText : theme.crystalText.withAlpha (0.55f));
-    g.setFont (juce::Font (juce::FontOptions (15.5f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (16, true));
     g.drawText ("DRAG TO TRACK",
                 textArea.withTrimmedBottom (18.0f),
                 juce::Justification::centredLeft);
@@ -521,8 +539,9 @@ void DragToTrackCapsule::paint (juce::Graphics& g)
         : (ready ? "HOLD & DRAG .WAV STRAIGHT TO FL STUDIO PLAYLIST"
                  : "CAPTURE OR DROP AUDIO FIRST");
 
-    g.setColour (ready ? theme.glassSpecular : theme.crystalText.withAlpha (0.50f));
-    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::plain)));
+    g.setColour (ready ? (theme.isLight ? theme.crystalText.withAlpha (0.76f) : theme.glassSpecular)
+                       : theme.crystalText.withAlpha (0.50f));
+    g.setFont (LiquidGlassTypography::makeFont (11, false));
     g.drawText (sub,
                 textArea.withTrimmedTop (22.0f),
                 juce::Justification::centredLeft);
@@ -608,7 +627,7 @@ PresetSaveOverlay::PresetSaveOverlay (const LiquidGlassLookAndFeel& laf,
 
     nameEditor.setMultiLine (false);
     nameEditor.setReturnKeyStartsNewLine (false);
-    nameEditor.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    nameEditor.setFont (LiquidGlassTypography::makeFont (13, true));
     nameEditor.onReturnKey = [this]
     {
         if (confirmCallback)
@@ -640,9 +659,13 @@ PresetSaveOverlay::PresetSaveOverlay (const LiquidGlassLookAndFeel& laf,
 void PresetSaveOverlay::openWithDefaultName (const juce::String& defaultName)
 {
     const auto& theme = lookAndFeel.getTheme();
-    nameEditor.setColour (juce::TextEditor::backgroundColourId,     theme.deepReadable.withAlpha (0.86f));
+    nameEditor.setColour (juce::TextEditor::backgroundColourId,
+                          theme.isLight ? juce::Colours::white.withAlpha (0.88f)
+                                        : theme.deepReadable.withAlpha (0.88f));
     nameEditor.setColour (juce::TextEditor::textColourId,           theme.crystalText);
-    nameEditor.setColour (juce::TextEditor::outlineColourId,        theme.glassSpecular.withAlpha (0.65f));
+    nameEditor.setColour (juce::TextEditor::outlineColourId,
+                          theme.isLight ? theme.crystalText.withAlpha (0.35f)
+                                        : theme.glassSpecular.withAlpha (0.65f));
     nameEditor.setColour (juce::TextEditor::focusedOutlineColourId, theme.activeLime);
     nameEditor.applyColourToAllText (theme.crystalText);
 
@@ -655,12 +678,14 @@ void PresetSaveOverlay::openWithDefaultName (const juce::String& defaultName)
 
 void PresetSaveOverlay::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
-    LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 16.0f, true, true, 0.78f, theme);
+    LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 16.0f, true, true, 0.80f, theme);
 
     g.setColour (theme.crystalText);
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.drawText ("SAVE USER PRESET (.XML)",
                 juce::Rectangle<float> (16.0f, 10.0f, bounds.getWidth() - 32.0f, 18.0f),
                 juce::Justification::centredLeft);
@@ -720,14 +745,17 @@ ThemePickerOverlay::~ThemePickerOverlay()
     colourSelector.removeChangeListener (this);
 }
 
-void ThemePickerOverlay::syncWithTheme (int activeIdx, juce::Colour currentAccent)
+void ThemePickerOverlay::syncWithTheme (int activeIdx, juce::Colour currentBase, bool updateSelector)
 {
     for (int i = 0; i < 5; ++i)
         themeButtons[static_cast<size_t> (i)].setToggleState (i == activeIdx, juce::dontSendNotification);
 
-    suppressColourCallback = true;
-    colourSelector.setCurrentColour (currentAccent, juce::dontSendNotification);
-    suppressColourCallback = false;
+    if (updateSelector)
+    {
+        suppressColourCallback = true;
+        colourSelector.setCurrentColour (currentBase, juce::dontSendNotification);
+        suppressColourCallback = false;
+    }
     repaint();
 }
 
@@ -742,12 +770,14 @@ void ThemePickerOverlay::changeListenerCallback (juce::ChangeBroadcaster* source
 
 void ThemePickerOverlay::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
-    LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 18.0f, false, true, 0.84f, theme);
+    LiquidGlassRenderer::drawLiquidGlassCapsule (g, bounds, 18.0f, false, true, 0.88f, theme);
 
     g.setColour (theme.crystalText);
-    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.drawText ("LIQUID GLASS THEME & CUSTOM COLOR",
                 juce::Rectangle<float> (16.0f, 10.0f, bounds.getWidth() - 96.0f, 20.0f),
                 juce::Justification::centredLeft);
@@ -779,6 +809,8 @@ void EchoCatcherAudioProcessorEditor::ThemeSwatchButton::paintButton (juce::Grap
                                                                       bool shouldDrawButtonAsHighlighted,
                                                                       bool shouldDrawButtonAsDown)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
     const bool isOn = getToggleState();
@@ -789,17 +821,17 @@ void EchoCatcherAudioProcessorEditor::ThemeSwatchButton::paintButton (juce::Grap
                                                  bounds.getHeight() * 0.5f,
                                                  isOn,
                                                  highlight,
-                                                 isOn ? 0.54f : 0.40f,
+                                                 isOn ? 0.54f : 0.42f,
                                                  theme);
 
     // Indicador de color del tema activo dentro de la capsula
     const juce::Rectangle<float> dot (bounds.getX() + 10.0f, bounds.getCentreY() - 5.5f, 11.0f, 11.0f);
     g.setColour (theme.activeLime);
     g.fillEllipse (dot);
-    g.setColour (theme.crystalText.withAlpha (0.9f));
+    g.setColour (theme.crystalText.withAlpha (0.90f));
     g.drawEllipse (dot, 1.2f);
 
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.setColour (theme.crystalText);
     g.drawText ("THEME",
                 bounds.withTrimmedLeft (22.0f).withTrimmedRight (6.0f),
@@ -811,6 +843,8 @@ void EchoCatcherAudioProcessorEditor::ThemeSwatchButton::paintButton (juce::Grap
 // ============================================================================
 void EchoCatcherAudioProcessorEditor::ScaledCanvas::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto area = getLocalBounds().toFloat();
 
@@ -821,38 +855,41 @@ void EchoCatcherAudioProcessorEditor::ScaledCanvas::paint (juce::Graphics& g)
     g.setGradientFill (bgGrad);
     g.fillRect (area);
 
-    juce::ColourGradient orbLeft (theme.waveAccent.withAlpha (0.24f), 140.0f, 110.0f,
+    const float orbAlphaLeft  = theme.isLight ? 0.12f : (theme.luminance < 0.14f ? 0.09f : 0.22f);
+    const float orbAlphaRight = theme.isLight ? 0.10f : (theme.luminance < 0.14f ? 0.07f : 0.16f);
+
+    juce::ColourGradient orbLeft (theme.waveAccent.withAlpha (orbAlphaLeft), 140.0f, 110.0f,
                                   theme.waveAccent.withAlpha (0.0f), 420.0f, 340.0f, true);
     g.setGradientFill (orbLeft);
     g.fillEllipse (-40.0f, -60.0f, 520.0f, 440.0f);
 
-    juce::ColourGradient orbRight (theme.activeControl.withAlpha (0.18f), 820.0f, 480.0f,
+    juce::ColourGradient orbRight (theme.activeControl.withAlpha (orbAlphaRight), 820.0f, 480.0f,
                                    theme.activeControl.withAlpha (0.0f), 520.0f, 220.0f, true);
     g.setGradientFill (orbRight);
     g.fillEllipse (480.0f, 220.0f, 520.0f, 440.0f);
 
-    g.setColour (theme.glassSpecular.withAlpha (0.34f));
+    g.setColour ((theme.isLight ? theme.crystalText : theme.glassSpecular).withAlpha (theme.isLight ? 0.22f : 0.34f));
     g.drawRoundedRectangle (area.reduced (0.75f), 11.5f, 1.5f);
 
     g.setColour (theme.crystalText);
-    g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (20, true));
     g.drawText ("ECHO CATCHER", 22, 16, 172, 24, juce::Justification::centredLeft);
 
-    g.setColour (theme.activeLime.withAlpha (0.94f));
-    g.setFont (juce::Font (juce::FontOptions (9.5f, juce::Font::bold)));
+    g.setColour (theme.isLight ? theme.activeControl : theme.activeLime.withAlpha (0.94f));
+    g.setFont (LiquidGlassTypography::makeFont (10, true));
     g.drawText ("v1.2 PRO  -  LIQUID GLASS", 23, 41, 172, 14, juce::Justification::centredLeft);
 
     const juce::Rectangle<float> bpmPill (198.0f, 21.0f, 78.0f, 34.0f);
     LiquidGlassRenderer::drawLiquidGlassCapsule (g, bpmPill, 17.0f, false, false, 0.38f, theme);
-    g.setColour (theme.glassSpecular);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+    g.setColour (theme.isLight ? theme.crystalText : theme.glassSpecular);
+    g.setFont (LiquidGlassTypography::makeFont (11, true));
     g.drawText (juce::String (processor.getHostBpm(), 1) + " BPM", bpmPill, juce::Justification::centred);
 
     const juce::Rectangle<float> syncCard (500.0f, 280.0f, 436.0f, 175.0f);
     LiquidGlassRenderer::drawLiquidGlassCapsule (g, syncCard, 18.0f, false, false, 0.44f, theme);
 
     g.setColour (theme.crystalText);
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setFont (LiquidGlassTypography::makeFont (12, true));
     g.drawText ("RHYTHMIC SYNC DIVISION", 516, 288, 220, 18, juce::Justification::centredLeft);
 
     const juce::Rectangle<float> bottomDock (24.0f, 470.0f, 912.0f, 128.0f);
@@ -890,12 +927,23 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
           [this] (juce::Colour customCol)
           {
               const float lum = customCol.getPerceivedBrightness();
-              const juce::Colour base = customCol
-                  .withBrightness (juce::jlimit (0.18f, 0.36f, lum * 0.44f))
-                  .withSaturation (juce::jmin (0.88f, customCol.getSaturation() + 0.10f));
-              const juce::Colour accent = customCol
-                  .withBrightness (juce::jmax (0.76f, lum))
-                  .withSaturation (juce::jlimit (0.35f, 0.92f, customCol.getSaturation()));
+              const juce::Colour base = customCol;
+              juce::Colour accent;
+
+              if (customCol.getSaturation() < 0.08f)
+              {
+                  accent = (lum < 0.55f) ? juce::Colour { 0xff94A3B8 }
+                                         : juce::Colour { 0xff334155 };
+              }
+              else
+              {
+                  accent = (lum < 0.55f)
+                      ? customCol.withBrightness (juce::jmax (0.76f, customCol.getBrightness()))
+                                 .withSaturation (juce::jmin (0.94f, customCol.getSaturation() + 0.08f))
+                      : customCol.withBrightness (juce::jlimit (0.40f, 0.68f, customCol.getBrightness() * 0.72f))
+                                 .withSaturation (juce::jmax (0.58f, customCol.getSaturation()));
+              }
+
               applyDynamicTheme (-1, base, accent, "Custom");
           },
           [this]
@@ -951,7 +999,10 @@ EchoCatcherAudioProcessorEditor::EchoCatcherAudioProcessorEditor (EchoCatcherAud
         themeButton.setToggleState (nextOpen, juce::dontSendNotification);
         if (nextOpen)
         {
-            themeOverlay.syncWithTheme (audioProcessor.getThemeIndex(), lookAndFeel.getTheme().activeLime);
+            const auto initialSelectorCol = (audioProcessor.getThemeIndex() >= 0)
+                ? lookAndFeel.getTheme().deepBase
+                : audioProcessor.getCustomThemeBase();
+            themeOverlay.syncWithTheme (audioProcessor.getThemeIndex(), initialSelectorCol, true);
             themeOverlay.toFront (true);
         }
     };
@@ -1075,7 +1126,7 @@ void EchoCatcherAudioProcessorEditor::applyDynamicTheme (int themeIdx,
     spreadLabel.setColour   (juce::Label::textColourId, activeTheme.crystalText);
     dryWetLabel.setColour   (juce::Label::textColourId, activeTheme.crystalText);
 
-    themeOverlay.syncWithTheme (themeIdx, activeTheme.activeLime);
+    themeOverlay.syncWithTheme (themeIdx, activeTheme.deepBase, themeIdx >= 0);
     sendLookAndFeelChange();
     repaint();
     canvas.repaint();
@@ -1092,7 +1143,7 @@ void EchoCatcherAudioProcessorEditor::configureKnob (juce::Slider& slider,
 
     titleLabel.setText (title, juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
-    titleLabel.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    titleLabel.setFont (LiquidGlassTypography::makeFont (12, true));
     titleLabel.setColour (juce::Label::textColourId, lookAndFeel.getTheme().crystalText);
     canvas.addAndMakeVisible (titleLabel);
 }
@@ -1169,6 +1220,8 @@ void EchoCatcherAudioProcessorEditor::handlePresetSelection()
 
 void EchoCatcherAudioProcessorEditor::paint (juce::Graphics& g)
 {
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
     const auto& theme = lookAndFeel.getTheme();
     const auto area = getLocalBounds().toFloat();
     juce::ColourGradient bgGrad (theme.deepBase, area.getTopLeft(),
